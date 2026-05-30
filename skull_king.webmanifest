@@ -1,0 +1,19 @@
+{
+  "name": "Skull King Scorer",
+  "short_name": "Skull King",
+  "description": "Offline score keeper for the Skull King card game.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1d2a",
+  "theme_color": "#0b1d2a",
+  "icons": [
+    {
+      "src": "skull_king-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
