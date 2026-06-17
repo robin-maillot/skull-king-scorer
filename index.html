@@ -279,6 +279,7 @@
       <button class="btn-ghost" id="addPlayer">+ Add</button>
     </div>
     <div class="players-list" id="playersList"></div>
+    <button class="btn-ghost hidden" id="clearPlayers" style="margin-top:10px;">Clear all</button>
     <div class="row" style="margin-top:18px;">
       <label class="fld">Rounds
         <input type="number" id="numRounds" value="10" min="1" max="20" style="width:90px;">
@@ -417,7 +418,7 @@
 
   // ---------- setup UI ----------
   var els = {};
-  ["playerName","addPlayer","playersList","numRounds","bonusOnlyIfHit","startGame",
+  ["playerName","addPlayer","playersList","clearPlayers","numRounds","bonusOnlyIfHit","startGame",
    "setup","game","scoreboardCard","roundNum","roundOf","cardsInfo","bidTally",
    "prevRound","nextRound","entryGrid","scoreTable","newGame","editSetup",
    "showGraph","graphModal","closeGraph","chartWrap","chartLegend",
@@ -440,7 +441,15 @@
       };
       els.playersList.appendChild(chip);
     });
+    els.clearPlayers.classList.toggle("hidden", state.players.length === 0);
   }
+
+  els.clearPlayers.onclick = function () {
+    if (!state.players.length) return;
+    state.players = [];
+    save(); renderPlayers();
+    els.playerName.focus();
+  };
 
   function addPlayer() {
     var name = els.playerName.value.trim();
