@@ -61,8 +61,8 @@
     <div class="setup-note">
       Sea creatures add the Kraken (voids the trick), the White Whale (highest number
       wins, specials are powerless) and the Tiny Shrimp (lowest number wins).
-      <b>High seas</b> makes them turn up far more often: each round one is much more
-      likely to be dealt than the others, and which one changes every round.
+      <b>High seas</b> makes them turn up far more often: each round they are dealt
+      at uneven odds, and which one is favoured changes every round without telling you.
     </div>
     <div class="setup-warn hidden" id="setupWarn"></div>
     <div class="row" style="margin-top:16px;">
@@ -80,7 +80,6 @@
       <div>
         <div class="round-title">Round <span id="roundNum">1</span> <span class="round-sub" id="roundOf"></span></div>
         <div class="round-sub"><span id="cardsInfo"></span><span id="bidTally" class="bid-tally"></span></div>
-        <div class="round-sub hidden" id="seaOdds"></div>
       </div>
       <div class="row">
         <button class="btn-ghost btn-sm" id="quitMatch">Quit</button>
@@ -430,21 +429,6 @@ function renderHand(state) {
   });
 }
 
-const CREATURE_GLYPH = { kraken: '🦑', whale: '🐋', shrimp: '🦐' };
-
-/* Under high seas, say which creature is running hot this round. */
-function renderSeaOdds(state) {
-  const odds = el('seaOdds');
-  const weights = publicView(state).weights;
-  if (!weights) { show(odds, false); return; }
-  odds.innerHTML = Object.entries(weights)
-    .sort((a, b) => b[1] - a[1])
-    .map(([kind, w]) => `<span class="odds${w === 3 ? ' hot' : ''}">`
-      + `${CREATURE_GLYPH[kind]} ×${w}</span>`)
-    .join('<span class="odds-sep">·</span>');
-  show(odds, true);
-}
-
 /* The felt: seats around the outside, played cards in front of their own seat. */
 function renderFelt(state) {
   const felt = el('felt');
@@ -573,8 +557,6 @@ function render(state) {
   el('roundOf').textContent = `of ${state.rounds}`;
   el('cardsInfo').textContent =
     `${state.round} card${state.round > 1 ? 's' : ''} each`;
-
-  renderSeaOdds(state);
 
   const bidTotal = state.bids.reduce((a, b) => a + (b || 0), 0);
   const allBid = state.bids.every((b) => b !== null);

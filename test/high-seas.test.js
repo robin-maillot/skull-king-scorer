@@ -1,19 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildDeck, deckSize, dealWithWeights, roundWeights } from '../js/deck.js';
+import {
+  buildDeck, deckSize, dealWithWeights, roundWeights, HIGH_SEAS_WEIGHTS
+} from '../js/deck.js';
 import { makeRng } from '../js/rng.js';
 import { startMatch, applyAction, advanceRound, publicView } from '../js/engine.js';
 import { chooseBid, choosePlay } from '../js/bots.js';
 
 /* ---------- the weight assignment ---------- */
 
-test('each round hands out 3, 2 and 1 exactly once', () => {
+test('each round hands out every weight exactly once', () => {
+  const expected = HIGH_SEAS_WEIGHTS.slice().sort((a, b) => a - b);
   for (let round = 1; round <= 10; round++) {
     const w = roundWeights(1234, round);
     assert.deepEqual(Object.keys(w).sort(), ['kraken', 'shrimp', 'whale']);
-    assert.deepEqual(Object.values(w).sort((a, b) => a - b), [1, 2, 3],
+    assert.deepEqual(Object.values(w).sort((a, b) => a - b), expected,
       `round ${round} gave ${JSON.stringify(w)}`);
   }
+});
+
+test('the favoured creatures are boosted and the last keeps its plain rate', () => {
+  const [hot, mid, base] = HIGH_SEAS_WEIGHTS;
+  assert.ok(hot > mid && mid > base, `weights should descend: ${HIGH_SEAS_WEIGHTS.join()}`);
+  assert.equal(base, 1, 'the least-favoured creature is left at its ordinary chance');
 });
 
 test('the assignment is deterministic for a seed and round', () => {
@@ -25,7 +34,7 @@ test('the assignment moves around between rounds', () => {
   const hot = [];
   for (let round = 1; round <= 12; round++) {
     const w = roundWeights(2468, round);
-    hot.push(Object.keys(w).find((k) => w[k] === 3));
+    hot.push(Object.keys(w).find((k) => w[k] === HIGH_SEAS_WEIGHTS[0]));
   }
   assert.ok(new Set(hot).size > 1, `the same creature was hot every round: ${hot.join()}`);
 });
@@ -33,7 +42,7 @@ test('the assignment moves around between rounds', () => {
 test('a different seed gives a different sequence', () => {
   const hotFor = (seed) => Array.from({ length: 12 }, (_, i) => {
     const w = roundWeights(seed, i + 1);
-    return Object.keys(w).find((k) => w[k] === 3);
+    return Object.keys(w).find((k) => w[k] === HIGH_SEAS_WEIGHTS[0]);
   }).join();
   assert.notEqual(hotFor(1), hotFor(2));
 });
@@ -44,7 +53,7 @@ const CREATURES = ['kraken', 'whale', 'shrimp'];
 
 test('a weighted deal returns the right number of cards and loses none', () => {
   const deck = buildDeck({ seaCreatures: true });
-  const weights = { kraken: 3, whale: 2, shrimp: 1 };
+  const weights = { kraken: 2, whale: 1.5, shrimp: 1 };
   for (let seed = 1; seed <= 30; seed++) {
     const out = dealWithWeights(deck, 24, weights, makeRng(seed));
     assert.equal(out.length, deck.length, 'the whole deck comes back, just reordered');
@@ -54,10 +63,10 @@ test('a weighted deal returns the right number of cards and loses none', () => {
   }
 });
 
-test('the achieved inclusion ratio really is about 3:2:1', () => {
+test('the achieved inclusion rates really do hit their targets', () => {
   /* The algebra is not trusted -- it is measured. */
   const deck = buildDeck({ seaCreatures: true });
-  const weights = { kraken: 3, whale: 2, shrimp: 1 };
+  const weights = { kraken: 2, whale: 1.5, shrimp: 1 };
   const dealt = 12;                       /* 4 seats, round 3: p is about 0.16 */
   const runs = 20000;
   const seen = { kraken: 0, whale: 0, shrimp: 0 };
@@ -75,16 +84,31 @@ test('the achieved inclusion ratio really is about 3:2:1', () => {
     assert.ok(Math.abs(rate(k) - target) < 0.02,
       `${k}: got ${rate(k).toFixed(3)}, expected about ${target.toFixed(3)}`);
   }
-  /* And the ratios between them should be near 3:2:1. */
-  assert.ok(Math.abs(rate('kraken') / rate('shrimp') - 3) < 0.35,
-    `kraken:shrimp was ${(rate('kraken') / rate('shrimp')).toFixed(2)}, wanted about 3`);
-  assert.ok(Math.abs(rate('whale') / rate('shrimp') - 2) < 0.3,
-    `whale:shrimp was ${(rate('whale') / rate('shrimp')).toFixed(2)}, wanted about 2`);
+  /* And relative to the unweighted creature: 2 : 1.5 : 1. */
+  assert.ok(Math.abs(rate('kraken') / rate('shrimp') - 2) < 0.25,
+    `kraken:shrimp was ${(rate('kraken') / rate('shrimp')).toFixed(2)}, wanted about 2`);
+  assert.ok(Math.abs(rate('whale') / rate('shrimp') - 1.5) < 0.25,
+    `whale:shrimp was ${(rate('whale') / rate('shrimp')).toFixed(2)}, wanted about 1.5`);
 });
 
-test('the rarest creature keeps exactly its ordinary chance', () => {
+test('the middle creature lands at one and a half times the plain rate', () => {
   const deck = buildDeck({ seaCreatures: true });
-  const weights = { kraken: 3, whale: 2, shrimp: 1 };
+  const weights = { kraken: 2, whale: 1.5, shrimp: 1 };
+  const dealt = 16;
+  const runs = 20000;
+  let whale = 0;
+  for (let seed = 1; seed <= runs; seed++) {
+    const hand = dealWithWeights(deck, dealt, weights, makeRng(seed)).slice(0, dealt);
+    if (hand.some((c) => c.k === 'whale')) whale++;
+  }
+  const p = dealt / deck.length;
+  assert.ok(Math.abs(whale / runs - 1.5 * p) < 0.02,
+    `weight 1.5 should reach ${(1.5 * p).toFixed(3)}, measured ${(whale / runs).toFixed(3)}`);
+});
+
+test('a weight of 1 leaves that creature exactly alone', () => {
+  const deck = buildDeck({ seaCreatures: true });
+  const weights = { kraken: 2, whale: 1.5, shrimp: 1 };
   const dealt = 16;
   const runs = 20000;
   let shrimp = 0;
@@ -97,10 +121,10 @@ test('the rarest creature keeps exactly its ordinary chance', () => {
     `weight 1 should stay at p=${p.toFixed(3)}, measured ${(shrimp / runs).toFixed(3)}`);
 });
 
-test('when three times the base chance exceeds one, the hot card is always dealt', () => {
+test('when the boosted chance exceeds one, the hot card is always dealt', () => {
   const deck = buildDeck({ seaCreatures: true });
-  const weights = { kraken: 3, whale: 2, shrimp: 1 };
-  const dealt = 40;                        /* p is 0.55, so 3p is over 1 */
+  const weights = { kraken: 2, whale: 1.5, shrimp: 1 };
+  const dealt = 44;                        /* p is 0.60, so 2p is over 1 */
   let missing = 0;
   for (let seed = 1; seed <= 400; seed++) {
     const hand = dealWithWeights(deck, dealt, weights, makeRng(seed)).slice(0, dealt);
@@ -121,7 +145,7 @@ test('an unweighted deal is left exactly as the shuffle produced it', () => {
 
 test('a weighted deal is reproducible from its seed', () => {
   const deck = buildDeck({ seaCreatures: true });
-  const weights = { kraken: 3, whale: 2, shrimp: 1 };
+  const weights = { kraken: 2, whale: 1.5, shrimp: 1 };
   const a = dealWithWeights(deck, 20, weights, makeRng(555)).map((c) => c.id);
   const b = dealWithWeights(deck, 20, weights, makeRng(555)).map((c) => c.id);
   assert.deepEqual(a, b);
@@ -208,4 +232,16 @@ test('turning high seas off restores the ordinary deal for the same seed', () =>
   const plainHands = startMatch(opts).hands.map((h) => h.map((c) => c.id));
   const againHands = startMatch(opts).hands.map((h) => h.map((c) => c.id));
   assert.deepEqual(plainHands, againHands, 'unchanged behaviour with the mode off');
+});
+
+test('which creature is favoured is not exposed in the public view', () => {
+  const s = startMatch({
+    seed: 5, seatCount: 4, rounds: 6, bonusOnlyIfHit: true,
+    seaCreatures: true, highSeas: true
+  });
+  const view = publicView(s);
+  assert.equal(view.weights, undefined,
+    'part of the mode is not knowing which creature is running hot');
+  assert.ok(!JSON.stringify(view).includes('kraken'),
+    'no creature is named anywhere in the view before one is played');
 });

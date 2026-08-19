@@ -259,11 +259,6 @@
 .bot-row select { width: auto; }
 .setup-note { font-size: 12px; color: var(--muted); margin-top: 8px; }
 
-/* High seas: which creature is running hot this round. */
-#seaOdds { margin-top: 3px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-#seaOdds .odds { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-#seaOdds .odds.hot { color: var(--gold); font-weight: 700; }
-#seaOdds .odds-sep { color: var(--line); font-size: 11px; }
 .setup-warn { font-size: 13px; color: var(--red); margin-top: 8px; }
 
 .summary-table { width: 100%; border-collapse: collapse; font-size: 14px; }

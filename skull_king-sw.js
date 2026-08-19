@@ -22,7 +22,7 @@
  * and same-origin, and the offline story is unchanged: a failed fetch falls
  * straight back to the cache.
  */
-const CACHE = 'skull-king-v8';
+const CACHE = 'skull-king-v9';
 const ASSETS = [
   './',
   './index.html',

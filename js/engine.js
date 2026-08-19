@@ -246,9 +246,9 @@ export function publicView(state) {
     bonusOnlyIfHit: state.bonusOnlyIfHit,
     seaCreatures: !!state.seaCreatures,
     highSeas: !!state.highSeas,
-    /* What is running hot this round, for the UI to show. */
-    weights: state.highSeas && state.seaCreatures
-      ? roundWeights(state.seed, state.round) : null,
+    /* Deliberately NOT exposed: which creature is weighted this round. Part of
+     * the mode is not knowing, so it stays out of the view entirely rather than
+     * merely being left unrendered. */
     bids: revealed ? state.bids.slice() : state.bids.map(() => null),
     bidsIn: state.bids.map((b) => b !== null),
     tricksWon: state.tricksWon.slice(),

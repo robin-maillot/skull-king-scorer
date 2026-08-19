@@ -85,22 +85,28 @@ zero bids safer and high bids riskier.
 ### High seas (optional, off by default)
 
 Ticking **High seas** turns on Sea creatures and locks it on, then weights the
-deal: each round one creature is three times as likely to be dealt as the rarest,
-another twice as likely, and the third keeps its ordinary chance. Which is which
-is re-rolled every round, and the round header shows it — `🦑 ×3 · 🐋 ×2 · 🦐 ×1`.
+deal: each round one creature is **×2** as likely to be dealt, another **×1.5**, and
+the third keeps its ordinary chance.
+
+**Which creature has which weight is not shown, and is deliberately not even
+exposed in `publicView`** — not knowing is part of the mode. It is re-rolled every
+round from the match seed, so a match still replays identically.
 
 The deck is unchanged at 73 cards with one copy of each; only the odds of being
 dealt move. Precisely: a uniform shuffle gives every card the same chance
-`p = (seats × round) / 73`, and the weights make those chances `3p`, `2p` and `p`.
-Measured across 20,000 seeded deals the achieved ratio comes out at 3.00 : 1.98 : 1.
+`p = (seats × round) / 73`, and the weights make those chances `2p`, `1.5p` and
+`p`. Measured across 20,000 seeded deals at 12 cards dealt, the achieved rates are
+0.330 / 0.248 / 0.165 against targets of 0.329 / 0.247 / 0.164.
 
 Two honest limits:
 
-- **The cap is real.** `3p` exceeds 1 once hands get large — at four seats, `p` is
-  already 0.38 by round 7 — so from there the hot creature is simply always in play.
+- **The cap is real.** `2p` exceeds 1 once hands get very large, and from there the
+  ×2 creature is simply always in play. It only bites at big tables in late rounds.
 - **The Hard bots are not told about the weighting.** Their search assumes a
   uniform deal, so they slightly underrate the hot creature. That is a modelling
   gap, not a bug, and correcting it would mean re-deriving their belief model.
+- **You are not told which creature is favoured.** It is not shown, and not exposed
+  in `publicView` either, so it cannot be read out of the state.
 
 ### How the bots work
 

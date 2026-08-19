@@ -140,13 +140,17 @@ export function sortHand(hand) {
 
 /* ---------- weighted dealing (high seas) ---------- */
 
+/* How much more likely each creature is to be dealt, hottest first. The last
+ * one keeps its ordinary chance, which dealWithWeights leaves untouched. */
+export const HIGH_SEAS_WEIGHTS = [2, 1.5, 1];
+
 /* Which creature runs hot this round. Derived from (seed, round) so a match
  * replays identically and "Rematch (same deal)" keeps its meaning. */
 export function roundWeights(seed, round) {
   const rng = makeRng(seed * 7919 + round * 104729);
   const kinds = shuffle(SEA_CREATURE_KINDS, rng);
   const weights = {};
-  [3, 2, 1].forEach((w, i) => { weights[kinds[i]] = w; });
+  HIGH_SEAS_WEIGHTS.forEach((w, i) => { weights[kinds[i]] = w; });
   return weights;
 }
 

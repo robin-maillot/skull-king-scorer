@@ -108,3 +108,17 @@ Verified in a browser: the checkbox pairing, the header readout, and a full matc
 ## Deployment
 
 `CACHE` in `skull_king-sw.js` bumps to `skull-king-v8`. No new files.
+
+## Amendments after first play
+
+Two changes once the mode was in hand:
+
+1. **Weights are 2 / 1.5 / 1**, not 3 / 2 / 1 — a gentler spread, with the
+   least-favoured creature back at its ordinary chance. `dealWithWeights` needed
+   no change: a weight of 1 means "leave alone", and a fractional weight works
+   the same way as a whole one. Measured rates still track their `w * p` targets,
+   and the cap now only bites at very large hands, where `2p` passes 1.
+2. **The readout is gone, and the weights are no longer in `publicView` at all.**
+   Not knowing which creature is running hot is part of the mode, so it is
+   withheld rather than merely left unrendered — a curious player cannot read it
+   out of the state either. A test asserts no creature is named in the view.
