@@ -1,0 +1,105 @@
+/* The turn loop.
+ *
+ * The only orchestrator in the system, and the only place that knows both the
+ * engine and the players exist. Its one idea: the human is just another agent
+ * whose decision resolves when they tap a card, so there is a single loop with
+ * no special case for the human seat.
+ *
+ * Everything external is injected -- pacing, persistence, reporting -- which
+ * is why this runs unchanged in Node tests with no DOM and no timers.
+ */
+
+import { applyAction, advanceRound, publicView, legalMovesFor } from './engine.js';
+
+/* A guaranteed-legal action, used when an agent misbehaves. A bot bug must
+ * never be able to deadlock a match. */
+function fallbackAction(state, seat) {
+  if (state.phase === 'bidding') return { type: 'BID', seat, bid: 0 };
+  const legal = legalMovesFor(state, seat);
+  return { type: 'PLAY', seat, cardId: legal[0].id, tigressAs: 'escape' };
+}
+
+/* An agent whose decision is supplied from outside -- the human seat.
+ * decide() parks a promise; submit() resolves it. */
+export function makeHumanAgent() {
+  let resolve = null;
+  return {
+    isHuman: true,
+    pending: () => resolve !== null,
+    decide() {
+      return new Promise((res) => { resolve = res; });
+    },
+    /* Returns false when nothing is waiting, so a stray tap is simply dropped. */
+    submit(action) {
+      if (!resolve) return false;
+      const done = resolve;
+      resolve = null;
+      done(action);
+      return true;
+    }
+  };
+}
+
+export function createRunner({
+  agents,
+  onUpdate = () => {},
+  onRoundEnd = () => {},
+  onError = () => {},
+  save = () => {},
+  sleep = () => Promise.resolve(),
+  paceMs = 0
+}) {
+  let state = null;
+  let stopped = false;
+
+  const commit = (next) => {
+    state = next;
+    save(state);
+    onUpdate(state);
+  };
+
+  async function run(initial) {
+    stopped = false;
+    state = initial;
+    save(state);
+    onUpdate(state);
+
+    while (!stopped && !state.done) {
+      if (state.phase === 'roundEnd') {
+        await onRoundEnd(state);
+        if (stopped) break;
+        commit(advanceRound(state));
+        continue;
+      }
+
+      const seat = state.toAct;
+      const agent = agents[seat];
+
+      let action;
+      try {
+        action = await agent.decide(publicView(state), state.hands[seat].slice());
+      } catch (e) {
+        onError(e);
+        action = fallbackAction(state, seat);
+      }
+      if (stopped) break;
+
+      try {
+        commit(applyAction(state, action));
+      } catch (e) {
+        onError(e);
+        commit(applyAction(state, fallbackAction(state, seat)));
+      }
+
+      if (!agent.isHuman && paceMs > 0) await sleep(paceMs);
+    }
+
+    return state;
+  }
+
+  return {
+    run,
+    stop() { stopped = true; },
+    current() { return state; }
+  };
+}

@@ -10,259 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Skull King">
-<style>
-  :root {
-    --bg: #0b1d2a;
-    --bg2: #0e2436;
-    --surface: #13314a;
-    --surface2: #1a3e5c;
-    --line: #27557a;
-    --ink: #eaf4ff;
-    --muted: #8fb4d0;
-    --gold: #f5c542;
-    --gold-dim: #b8922a;
-    --red: #e8553b;
-    --green: #3fcf8e;
-    --shadow: 0 8px 30px rgba(0,0,0,.45);
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: radial-gradient(1200px 600px at 50% -10%, #154463 0%, var(--bg) 55%) fixed;
-    color: var(--ink);
-    min-height: 100vh;
-    padding: 24px 16px 64px;
-    -webkit-font-smoothing: antialiased;
-  }
-  .wrap { max-width: 1000px; margin: 0 auto; }
-
-  header { text-align: center; margin-bottom: 28px; }
-  h1 {
-    font-size: clamp(28px, 6vw, 46px);
-    letter-spacing: .04em;
-    font-weight: 800;
-    color: var(--gold);
-    text-shadow: 0 2px 0 #000, 0 0 28px rgba(245,197,66,.25);
-  }
-  h1 .skull { filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
-  header p { color: var(--muted); margin-top: 6px; font-size: 14px; }
-
-  .card {
-    background: linear-gradient(180deg, var(--surface), var(--bg2));
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    box-shadow: var(--shadow);
-    padding: 20px;
-    margin-bottom: 20px;
-  }
-
-  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-  .fld { font-size: 13px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
-
-  input[type="text"], input[type="number"] {
-    background: #0a1925;
-    border: 1px solid var(--line);
-    color: var(--ink);
-    border-radius: 9px;
-    padding: 11px 12px;
-    font-size: 16px; /* >=16px avoids iOS focus zoom */
-    width: 100%;
-  }
-  input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(245,197,66,.15); }
-
-  button {
-    font-family: inherit;
-    font-weight: 600;
-    border: none;
-    border-radius: 9px;
-    padding: 12px 18px;
-    cursor: pointer;
-    font-size: 15px;
-    min-height: 44px; /* comfortable touch target */
-    touch-action: manipulation; /* no 300ms tap delay / double-tap zoom */
-    transition: transform .05s ease, filter .15s ease;
-  }
-  button:active { transform: translateY(1px); }
-  .btn-primary { background: var(--gold); color: #1a1206; }
-  .btn-primary:hover { filter: brightness(1.08); }
-  .btn-ghost { background: var(--surface2); color: var(--ink); border: 1px solid var(--line); }
-  .btn-ghost:hover { background: #224d70; }
-  .btn-danger { background: transparent; color: var(--red); border: 1px solid var(--red); }
-  .btn-danger:hover { background: rgba(232,85,59,.12); }
-  .btn-sm { padding: 10px 14px; font-size: 14px; min-height: 40px; }
-
-  .players-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-  .chip {
-    background: var(--surface2);
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    padding: 6px 8px 6px 14px;
-    display: flex; align-items: center; gap: 8px;
-    font-weight: 600;
-  }
-  .chip { padding-left: 16px; font-size: 16px; }
-  .chip button {
-    background: none; color: var(--muted); padding: 0 6px;
-    font-size: 22px; line-height: 1; min-height: 0; min-width: 36px;
-  }
-  .chip button:hover { color: var(--red); }
-
-  .hidden { display: none !important; }
-
-  /* Scoreboard */
-  .scoreboard { overflow-x: auto; }
-  table { border-collapse: collapse; width: 100%; }
-  th, td { padding: 10px 8px; text-align: center; border-bottom: 1px solid var(--line); }
-  thead th {
-    color: var(--gold); font-size: 13px; text-transform: uppercase;
-    letter-spacing: .05em; position: sticky; top: 0; background: var(--surface);
-  }
-  /* "Round" column shrinks to its content so player columns get the space */
-  th.player-col, td.player-col { text-align: left; width: 1%; white-space: nowrap; padding-left: 4px; padding-right: 10px; }
-  .totals-row td { font-size: 20px; font-weight: 800; border-top: 2px solid var(--gold-dim); border-bottom: none; padding-top: 14px; }
-  .totals-row .lbl { color: var(--gold); font-size: 14px; font-weight: 700; text-transform: uppercase; }
-  .pos-1 { color: var(--gold); }
-  .pos-1::before { content: "👑 "; }
-
-  /* Round entry */
-  .round-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
-  .round-title { font-size: 22px; font-weight: 800; }
-  .round-title span { color: var(--gold); }
-  .round-sub { color: var(--muted); font-size: 13px; }
-  .bid-tally { color: var(--green); font-weight: 600; } /* bids == tricks */
-  .bid-tally::before { content: " · "; color: var(--muted); font-weight: 400; }
-  .bid-tally.over { color: var(--gold); }  /* more bids than tricks */
-  .bid-tally.under { color: var(--red); }  /* fewer bids than tricks */
-
-  .entry-grid { display: grid; gap: 12px; }
-  .entry-player {
-    background: var(--bg2);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 12px 14px;
-  }
-  .entry-player.starter { border-color: var(--gold); box-shadow: inset 3px 0 0 var(--gold), 0 0 0 1px var(--gold); }
-  .entry-player .name { font-weight: 700; margin-bottom: 10px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
-  .entry-player .name .pname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .starter-badge {
-    background: var(--gold); color: #1a1206; font-size: 11px; font-weight: 800;
-    text-transform: uppercase; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
-  }
-  .starter-badge::before { content: "🎲 "; }
-  .entry-fields { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
-  .entry-fields .fld { min-width: 0; flex: 0 0 auto; }
-  .bonus-btn {
-    background: #0a1925; border: 1px solid var(--line); color: var(--ink);
-    border-radius: 9px; min-height: 46px; padding: 0 14px; min-width: 66px;
-    font-size: 16px; font-weight: 700;
-  }
-  .bonus-btn:hover { border-color: var(--gold); }
-  .preview-score {
-    margin-left: auto; font-weight: 800; font-size: 20px; text-align: right; white-space: nowrap;
-  }
-  .preview-pos { color: var(--green); }
-  .preview-neg { color: var(--red); }
-  .bonus-hint { font-size: 11px; color: var(--muted); }
-
-  .bid-stepper { display: flex; align-items: center; gap: 8px; }
-  .bid-stepper button { background: var(--surface2); border: 1px solid var(--line); color: var(--ink); width: 46px; height: 46px; padding: 0; font-size: 22px; min-height: 46px; }
-  .bid-stepper .val { width: 40px; text-align: center; font-weight: 700; font-size: 20px; }
-
-  /* Modal */
-  .modal-backdrop {
-    position: fixed; inset: 0; background: rgba(4,12,20,.78);
-    display: flex; align-items: center; justify-content: center;
-    padding: 20px; z-index: 50; backdrop-filter: blur(3px);
-  }
-  .modal {
-    background: linear-gradient(180deg, var(--surface), var(--bg2));
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    box-shadow: var(--shadow);
-    width: 100%; max-width: 760px; max-height: 90vh; overflow: auto;
-    padding: 22px;
-  }
-  .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
-  .modal-head h2 { font-size: 20px; color: var(--gold); }
-  .modal-close { background: var(--surface2); color: var(--ink); border: 1px solid var(--line); width: 44px; height: 44px; min-height: 44px; border-radius: 8px; font-size: 20px; line-height: 1; padding: 0; }
-  .modal-close:hover { background: #224d70; }
-  /* Bonus picker modal */
-  .bonus-modal { max-width: 380px; }
-  .bonus-for { color: var(--gold); font-weight: 700; font-size: 16px; margin-bottom: 14px; }
-  .bonus-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .bonus-opt {
-    background: var(--surface2); border: 1px solid var(--line); color: var(--ink);
-    min-height: 58px; font-size: 19px; font-weight: 700;
-  }
-  .bonus-opt:hover { border-color: var(--gold); }
-  .bonus-opt.active { background: var(--gold); color: #1a1206; border-color: var(--gold); }
-  .bonus-opt.more { color: var(--gold); font-size: 24px; }
-  .bonus-custom { display: flex; gap: 10px; margin-top: 14px; }
-  .bonus-custom input { flex: 1; }
-  .bonus-custom.hidden { display: none !important; }
-
-  .chart-wrap { width: 100%; overflow-x: auto; }
-  .chart-legend { display: flex; flex-wrap: wrap; gap: 12px 18px; margin-top: 16px; justify-content: center; }
-  .chart-legend .item { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; }
-  .chart-legend .swatch { width: 14px; height: 14px; border-radius: 4px; }
-  .chart-empty { text-align: center; color: var(--muted); padding: 40px 0; }
-  svg .grid { stroke: var(--line); stroke-width: 1; opacity: .5; }
-  svg .axis-text { fill: var(--muted); font-size: 11px; }
-  svg .line { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-  svg .dot { stroke: var(--bg2); stroke-width: 1.5; }
-
-  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 30px; }
-  .toolbar { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
-  details.rules { margin-top: 18px; }
-  details.rules summary { cursor: pointer; color: var(--gold); font-weight: 600; }
-  details.rules ul { margin: 10px 0 0 18px; color: var(--muted); font-size: 14px; line-height: 1.7; }
-  details.rules b { color: var(--ink); }
-
-  /* ---- Phone / small-tablet tuning ---- */
-  @media (max-width: 640px) {
-    body { padding: 14px 10px 56px; }
-    .card { padding: 16px 13px; border-radius: 14px; }
-    header { margin-bottom: 20px; }
-
-    /* Setup: stack controls full-width and make the primary action big */
-    #setup .row { gap: 12px; }
-    #playerName { flex: 1 1 100%; }
-    #addPlayer { flex: 1 1 100%; }
-    #numRounds { width: 100%; }
-    #setup label.fld { flex: 1 1 100%; }
-    #startGame { margin-left: 0 !important; width: 100%; font-size: 17px; min-height: 52px; }
-
-    /* Scoreboard: tighter cells so more players fit before scrolling */
-    th, td { padding: 8px 5px; font-size: 14px; }
-    th.player-col, td.player-col { padding-left: 2px; padding-right: 8px; }
-    .totals-row td { padding-top: 12px; }
-
-    /* Round entry: keep bid / won / bonus on a single row with compact steppers */
-    .entry-player { padding: 12px; }
-    .entry-player .name { margin-bottom: 8px; }
-    .entry-fields { gap: 10px; flex-wrap: nowrap; align-items: flex-end; }
-    .entry-fields .fld { flex: 0 1 auto; min-width: 0; }
-    .bid-stepper { gap: 4px; }
-    .bid-stepper button { width: 40px; height: 40px; min-height: 40px; font-size: 20px; }
-    .bid-stepper .val { width: 26px; font-size: 18px; }
-    .bonus-btn { min-width: 52px; padding: 0 8px; min-height: 40px; font-size: 15px; }
-    .bonus-hint { display: none; }
-    .preview-score { font-size: 18px; }
-
-    /* Round nav: full-width buttons, primary action prominent */
-    .round-head { gap: 14px; }
-    .round-head .row { width: 100%; gap: 12px; }
-    #prevRound { flex: 0 0 auto; }
-    #nextRound { flex: 1 1 auto; font-size: 16px; min-height: 50px; }
-
-    /* Toolbar buttons fill the width so they're easy to hit */
-    .toolbar { gap: 12px; }
-    .toolbar button { flex: 1 1 40%; min-height: 46px; }
-
-    .modal { padding: 16px; }
-    .totals-row td { font-size: 18px; }
-  }
-</style>
+<link rel="stylesheet" href="styles/theme.css">
 </head>
 <body>
 <div class="wrap">
@@ -362,7 +110,12 @@
   <footer>Standalone scorer · nothing is saved to any server · refresh keeps your game (localStorage)</footer>
 </div>
 
-<script>
+<script type="module">
+import { roundScore as score } from './js/scoring.js';
+import {
+  cumulativeSeries, renderScoreTable, renderGraph as drawGraph
+} from './js/scoreboard.js';
+
 (function () {
   "use strict";
   var STORE_KEY = "skullKingGame";
@@ -390,19 +143,10 @@
   }
 
   // ---------- scoring ----------
+  // roundScore lives in js/scoring.js, shared with the simulator. The wrapper
+  // just supplies the bonus rule from state.
   function roundScore(roundNumber, bid, won, bonus) {
-    bid = +bid || 0; won = +won || 0; bonus = +bonus || 0;
-    var hit = (bid === won);
-    var base;
-    if (bid === 0) {
-      base = hit ? 10 * roundNumber : -10 * roundNumber;
-    } else if (hit) {
-      base = 20 * bid;
-    } else {
-      base = -10 * Math.abs(bid - won);
-    }
-    if (state.bonusOnlyIfHit && !hit) bonus = 0;
-    return base + bonus;
+    return score(roundNumber, bid, won, bonus, state.bonusOnlyIfHit);
   }
 
   function totals() {
@@ -424,10 +168,6 @@
    "showGraph","graphModal","closeGraph","chartWrap","chartLegend",
    "bonusModal","closeBonus","bonusFor","bonusGrid","bonusCustom","bonusCustomSave"]
    .forEach(function (id) { els[id] = document.getElementById(id); });
-
-  var PALETTE = ["#f5c542","#3fcf8e","#e8553b","#5aa9e6","#c77dff",
-                 "#ff9f1c","#2ec4b6","#ff5d8f","#9bf6ff","#bdb2ff"];
-  function colorFor(i) { return PALETTE[i % PALETTE.length]; }
 
   function renderPlayers() {
     els.playersList.innerHTML = "";
@@ -634,138 +374,38 @@
 
   // ---------- scoreboard ----------
   function renderScoreboard() {
-    var tot = totals();
-    var maxScore = Math.max.apply(null, tot);
-    var thead = "<thead><tr><th class='player-col'>Round</th>";
-    state.players.forEach(function (pl) { thead += "<th>" + escapeHtml(pl.name) + "</th>"; });
-    thead += "</tr></thead>";
-
-    var tbody = "<tbody>";
-    for (var r = 0; r < state.numRounds; r++) {
-      var cls = (r === state.current) ? " style='background:rgba(245,197,66,.08)'" : "";
-      tbody += "<tr" + cls + "><td class='player-col'>R" + (r + 1) + "</td>";
-      state.players.forEach(function (_, p) {
-        var cell = state.rounds[r][p];
-        if (cell.entered) {
-          var s = roundScore(r + 1, cell.bid, cell.won, cell.bonus);
-          tbody += "<td>" + (s > 0 ? "+" : "") + s + "</td>";
-        } else {
-          tbody += "<td style='color:var(--muted)'>·</td>";
-        }
-      });
-      tbody += "</tr>";
-    }
-    // totals
-    tbody += "<tr class='totals-row'><td class='player-col lbl'>Total</td>";
-    state.players.forEach(function (_, p) {
-      var winner = (tot[p] === maxScore && maxScore !== 0);
-      tbody += "<td class='" + (winner ? "pos-1" : "") + "'>" + tot[p] + "</td>";
-    });
-    tbody += "</tr></tbody>";
-
-    els.scoreTable.innerHTML = thead + tbody;
-  }
-
-  function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, function (c) {
-      return { "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c];
+    renderScoreTable(els.scoreTable, {
+      names: state.players.map(function (pl) { return pl.name; }),
+      rounds: state.numRounds,
+      scoreAt: function (r, p) {
+        var cell = state.rounds[r] && state.rounds[r][p];
+        return (cell && cell.entered) ? roundScore(r + 1, cell.bid, cell.won, cell.bonus) : null;
+      },
+      totals: totals(),
+      highlightRound: state.current
     });
   }
 
   // ---------- score graph ----------
-  // cumulative[p] = [0, scoreAfterR1, scoreAfterR2, ...] up to the last round with any data
-  function cumulativeSeries() {
-    var lastRound = -1;
-    for (var r = 0; r < state.numRounds; r++) {
-      if (state.rounds[r].some(function (c) { return c.entered; })) lastRound = r;
-    }
-    return {
-      lastRound: lastRound,
-      series: state.players.map(function (_, p) {
-        var pts = [0], run = 0;
-        for (var r = 0; r <= lastRound; r++) {
-          var cell = state.rounds[r][p];
-          if (cell.entered) run += roundScore(r + 1, cell.bid, cell.won, cell.bonus);
-          pts.push(run);
-        }
-        return pts;
-      })
-    };
-  }
-
   function renderGraph() {
-    var data = cumulativeSeries();
-    els.chartLegend.innerHTML = "";
-    if (data.lastRound < 0) {
-      els.chartWrap.innerHTML = "<div class='chart-empty'>No scores yet — play a round to see the graph. ☠️</div>";
-      return;
-    }
-
-    var W = 700, H = 380;
-    var m = { top: 20, right: 24, bottom: 34, left: 44 };
-    var plotW = W - m.left - m.right;
-    var plotH = H - m.top - m.bottom;
-    var nPts = data.lastRound + 2; // round 0..lastRound+1 columns
-
-    var allVals = data.series.reduce(function (a, s) { return a.concat(s); }, [0]);
-    var minV = Math.min.apply(null, allVals);
-    var maxV = Math.max.apply(null, allVals);
-    if (minV === maxV) { maxV += 1; minV -= 1; }
-    // pad
-    var pad = (maxV - minV) * 0.1 || 1;
-    minV -= pad; maxV += pad;
-
-    function x(i) { return m.left + (nPts <= 1 ? 0 : (i / (nPts - 1)) * plotW); }
-    function y(v) { return m.top + plotH - ((v - minV) / (maxV - minV)) * plotH; }
-
-    var svg = "<svg viewBox='0 0 " + W + " " + H + "' width='100%' style='max-width:100%;height:auto;'>";
-
-    // y grid + labels (~5 lines)
-    var yTicks = 5;
-    for (var t = 0; t <= yTicks; t++) {
-      var v = minV + (t / yTicks) * (maxV - minV);
-      var yy = y(v);
-      svg += "<line class='grid' x1='" + m.left + "' y1='" + yy + "' x2='" + (W - m.right) + "' y2='" + yy + "'/>";
-      svg += "<text class='axis-text' x='" + (m.left - 8) + "' y='" + (yy + 4) + "' text-anchor='end'>" + Math.round(v) + "</text>";
-    }
-    // zero line emphasized
-    if (minV < 0 && maxV > 0) {
-      var y0 = y(0);
-      svg += "<line x1='" + m.left + "' y1='" + y0 + "' x2='" + (W - m.right) + "' y2='" + y0 + "' stroke='var(--muted)' stroke-width='1' opacity='.6'/>";
-    }
-    // x labels (round numbers)
-    for (var i = 0; i < nPts; i++) {
-      svg += "<text class='axis-text' x='" + x(i) + "' y='" + (H - 12) + "' text-anchor='middle'>" + (i === 0 ? "0" : "R" + i) + "</text>";
-    }
-
-    // lines + dots
-    data.series.forEach(function (pts, p) {
-      var col = colorFor(p);
-      var d = pts.map(function (v, i) { return (i === 0 ? "M" : "L") + x(i).toFixed(1) + " " + y(v).toFixed(1); }).join(" ");
-      svg += "<path class='line' d='" + d + "' stroke='" + col + "'/>";
-      pts.forEach(function (v, i) {
-        svg += "<circle class='dot' cx='" + x(i).toFixed(1) + "' cy='" + y(v).toFixed(1) + "' r='3.5' fill='" + col + "'/>";
-      });
-    });
-
-    svg += "</svg>";
-    els.chartWrap.innerHTML = svg;
-
-    // legend (sorted by current total, descending)
     var tot = totals();
-    state.players
-      .map(function (pl, p) { return { name: pl.name, total: tot[p], col: colorFor(p) }; })
-      .sort(function (a, b) { return b.total - a.total; })
-      .forEach(function (it) {
-        var item = document.createElement("div");
-        item.className = "item";
-        var sw = document.createElement("span");
-        sw.className = "swatch"; sw.style.background = it.col;
-        var label = document.createElement("span");
-        label.textContent = it.name + " (" + it.total + ")";
-        item.appendChild(sw); item.appendChild(label);
-        els.chartLegend.appendChild(item);
-      });
+    var data = cumulativeSeries({
+      seats: state.players.length,
+      rounds: state.numRounds,
+      scoreAt: function (r, p) {
+        var cell = state.rounds[r] && state.rounds[r][p];
+        return (cell && cell.entered) ? roundScore(r + 1, cell.bid, cell.won, cell.bonus) : null;
+      }
+    });
+    drawGraph({
+      wrapEl: els.chartWrap,
+      legendEl: els.chartLegend,
+      series: data.series,
+      lastRound: data.lastRound,
+      names: state.players.map(function (pl) { return pl.name; }),
+      totals: tot,
+      emptyMessage: 'No scores yet \u2014 play a round to see the graph. \u2620\ufe0f'
+    });
   }
 
   function openGraph() { renderGraph(); els.graphModal.classList.remove("hidden"); }
