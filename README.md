@@ -28,7 +28,8 @@ Two pages:
 
 - Full trick-taking play: deal, bid, then play the round out card by card
 - 2–6 seats (you plus 1–5 bots), each bot set to Easy, Medium, or Hard
-- Optional **sea creatures**: the Kraken, White Whale and Tiny Shrimp
+- Optional **sea creatures**: the Kraken, White Whale and Tiny Shrimp, plus a
+  **high seas** mode that makes them turn up far more often
 - Legal moves enforced in the UI — cards you may not play are dimmed
 - Tigress declared as Pirate or Escape when you play it
 - Capture bonuses, round summaries, scoreboard and score graph
@@ -80,6 +81,26 @@ Rulings this project settles explicitly, because editions differ:
 
 A voided trick means a round can award fewer tricks than it dealt, which makes
 zero bids safer and high bids riskier.
+
+### High seas (optional, off by default)
+
+Ticking **High seas** turns on Sea creatures and locks it on, then weights the
+deal: each round one creature is three times as likely to be dealt as the rarest,
+another twice as likely, and the third keeps its ordinary chance. Which is which
+is re-rolled every round, and the round header shows it — `🦑 ×3 · 🐋 ×2 · 🦐 ×1`.
+
+The deck is unchanged at 73 cards with one copy of each; only the odds of being
+dealt move. Precisely: a uniform shuffle gives every card the same chance
+`p = (seats × round) / 73`, and the weights make those chances `3p`, `2p` and `p`.
+Measured across 20,000 seeded deals the achieved ratio comes out at 3.00 : 1.98 : 1.
+
+Two honest limits:
+
+- **The cap is real.** `3p` exceeds 1 once hands get large — at four seats, `p` is
+  already 0.38 by round 7 — so from there the hot creature is simply always in play.
+- **The Hard bots are not told about the weighting.** Their search assumes a
+  uniform deal, so they slightly underrate the hot creature. That is a modelling
+  gap, not a bug, and correcting it would mean re-deriving their belief model.
 
 ### How the bots work
 

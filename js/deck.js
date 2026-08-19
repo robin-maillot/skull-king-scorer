@@ -8,6 +8,8 @@
  *   special { k: 'escape'|'pirate'|'mermaid'|'skullking'|'tigress', id }
  */
 
+import { makeRng, shuffle } from './rng.js';
+
 export const COLOUR_SUITS = ['green', 'yellow', 'purple'];
 export const SUITS = [...COLOUR_SUITS, 'black'];
 export const MAX_RANK = 14;
@@ -134,4 +136,62 @@ function withinBand(a, b) {
  * makes a seeded match replay identically. */
 export function sortHand(hand) {
   return hand.slice().sort((a, b) => bandOf(a) - bandOf(b) || withinBand(a, b));
+}
+
+/* ---------- weighted dealing (high seas) ---------- */
+
+/* Which creature runs hot this round. Derived from (seed, round) so a match
+ * replays identically and "Rematch (same deal)" keeps its meaning. */
+export function roundWeights(seed, round) {
+  const rng = makeRng(seed * 7919 + round * 104729);
+  const kinds = shuffle(SEA_CREATURE_KINDS, rng);
+  const weights = {};
+  [3, 2, 1].forEach((w, i) => { weights[kinds[i]] = w; });
+  return weights;
+}
+
+/* Shuffle, then bend the odds that specific cards land in the dealt portion.
+ *
+ * A uniform shuffle gives every card the same chance p = dealtCount / deck.length
+ * of being dealt. A card with weight w should instead appear with probability
+ * w * p. It is already in with probability p, so pulling it in from the
+ * remaining (1 - p) of cases with probability (t - p) / (1 - p) makes the total
+ * come out at exactly t:
+ *
+ *     p + (1 - p) * (t - p) / (1 - p)  =  t
+ *
+ * Cards swapped out are never other weighted cards, so pulling one in cannot
+ * quietly evict another and break its guarantee.
+ *
+ * Returns the whole deck reordered; the caller deals from the front as usual.
+ */
+export function dealWithWeights(deck, dealtCount, weights, rng) {
+  const out = shuffle(deck, rng);
+  const kinds = Object.keys(weights || {});
+  if (!kinds.length || dealtCount <= 0 || dealtCount >= out.length) return out;
+
+  const p = dealtCount / out.length;
+  const weighted = new Set(kinds);
+
+  /* Heaviest first, so the scarcest swap-out room goes to the biggest boost. */
+  for (const kind of kinds.slice().sort((a, b) => weights[b] - weights[a])) {
+    const target = Math.min(1, weights[kind] * p);
+    if (target <= p) continue;                     /* weight 1: leave it alone */
+
+    const at = out.findIndex((c) => c.k === kind);
+    if (at === -1) continue;                       /* not in this deck */
+    if (at < dealtCount) continue;                 /* already dealt */
+
+    const chance = (target - p) / (1 - p);
+    if (rng() >= chance) continue;
+
+    /* Swap with a dealt card that is not itself weighted. */
+    const room = [];
+    for (let i = 0; i < dealtCount; i++) if (!weighted.has(out[i].k)) room.push(i);
+    if (!room.length) continue;
+    const pick = room[Math.floor(rng() * room.length)];
+    [out[pick], out[at]] = [out[at], out[pick]];
+  }
+
+  return out;
 }

@@ -53,10 +53,16 @@
         <input type="checkbox" id="seaCreatures" style="width:auto;">
         🦑 Sea creatures
       </label>
+      <label class="fld" style="flex-direction:row;align-items:center;gap:8px;">
+        <input type="checkbox" id="highSeas" style="width:auto;">
+        🌊 High seas
+      </label>
     </div>
     <div class="setup-note">
       Sea creatures add the Kraken (voids the trick), the White Whale (highest number
       wins, specials are powerless) and the Tiny Shrimp (lowest number wins).
+      <b>High seas</b> makes them turn up far more often: each round one is much more
+      likely to be dealt than the others, and which one changes every round.
     </div>
     <div class="setup-warn hidden" id="setupWarn"></div>
     <div class="row" style="margin-top:16px;">
@@ -74,6 +80,7 @@
       <div>
         <div class="round-title">Round <span id="roundNum">1</span> <span class="round-sub" id="roundOf"></span></div>
         <div class="round-sub"><span id="cardsInfo"></span><span id="bidTally" class="bid-tally"></span></div>
+        <div class="round-sub hidden" id="seaOdds"></div>
       </div>
       <div class="row">
         <button class="btn-ghost btn-sm" id="quitMatch">Quit</button>
@@ -243,6 +250,15 @@ el('removeBot').onclick = () => {
 el('numRounds').oninput = validateSetup;
 el('seaCreatures').onchange = validateSetup;
 
+/* High seas needs the creatures in the deck, so it turns them on and holds them
+ * there -- the two can never disagree. */
+el('highSeas').onchange = () => {
+  const on = el('highSeas').checked;
+  if (on) el('seaCreatures').checked = true;
+  el('seaCreatures').disabled = on;
+  validateSetup();
+};
+
 /* ---------- match wiring ---------- */
 
 let config = null;      /* { seats: [{name, tier, isHuman}], rounds, bonusOnlyIfHit, paceMs, seed } */
@@ -314,6 +330,13 @@ function beginMatch(state) {
   show(el('setup'), false);
   show(el('table'), true);
   show(el('scoreboardCard'), true);
+  /* Establish the playing view outright rather than inheriting whatever the
+   * previous screen left hidden -- the end-of-match screen hides the felt and
+   * the hand, and a new match starting without a reload used to keep them
+   * hidden all game. */
+  show(el('felt'), true);
+  show(el('hand'), true);
+  for (const id of ['rematch', 'newMatch', 'sendToScorer']) show(el(id), false);
   runner.run(state).then(finishMatch);
 }
 
@@ -327,7 +350,8 @@ el('startMatch').onclick = () => {
     ],
     rounds,
     bonusOnlyIfHit: el('bonusOnlyIfHit').checked,
-    seaCreatures: el('seaCreatures').checked,
+    seaCreatures: el('seaCreatures').checked || el('highSeas').checked,
+    highSeas: el('highSeas').checked,
     paceMs: +el('botSpeed').value,
     seed: randomSeed()
   };
@@ -336,7 +360,8 @@ el('startMatch').onclick = () => {
     seatCount: config.seats.length,
     rounds: config.rounds,
     bonusOnlyIfHit: config.bonusOnlyIfHit,
-    seaCreatures: config.seaCreatures
+    seaCreatures: config.seaCreatures,
+    highSeas: config.highSeas
   }));
 };
 
@@ -403,6 +428,21 @@ function renderHand(state) {
     }
     handEl.appendChild(slot);
   });
+}
+
+const CREATURE_GLYPH = { kraken: '🦑', whale: '🐋', shrimp: '🦐' };
+
+/* Under high seas, say which creature is running hot this round. */
+function renderSeaOdds(state) {
+  const odds = el('seaOdds');
+  const weights = publicView(state).weights;
+  if (!weights) { show(odds, false); return; }
+  odds.innerHTML = Object.entries(weights)
+    .sort((a, b) => b[1] - a[1])
+    .map(([kind, w]) => `<span class="odds${w === 3 ? ' hot' : ''}">`
+      + `${CREATURE_GLYPH[kind]} ×${w}</span>`)
+    .join('<span class="odds-sep">·</span>');
+  show(odds, true);
 }
 
 /* The felt: seats around the outside, played cards in front of their own seat. */
@@ -533,6 +573,8 @@ function render(state) {
   el('roundOf').textContent = `of ${state.rounds}`;
   el('cardsInfo').textContent =
     `${state.round} card${state.round > 1 ? 's' : ''} each`;
+
+  renderSeaOdds(state);
 
   const bidTotal = state.bids.reduce((a, b) => a + (b || 0), 0);
   const allBid = state.bids.every((b) => b !== null);
@@ -709,7 +751,8 @@ el('rematch').onclick = () => {
     seatCount: config.seats.length,
     rounds: config.rounds,
     bonusOnlyIfHit: config.bonusOnlyIfHit,
-    seaCreatures: config.seaCreatures
+    seaCreatures: config.seaCreatures,
+    highSeas: config.highSeas
   }));
 };
 

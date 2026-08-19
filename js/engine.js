@@ -12,7 +12,7 @@
  * Phases: 'bidding' -> 'playing' -> 'roundEnd' -> ... -> 'matchEnd'
  */
 
-import { buildDeck, legalMoves, deckSize } from './deck.js';
+import { buildDeck, legalMoves, deckSize, dealWithWeights, roundWeights } from './deck.js';
 import { makeRng, shuffle } from './rng.js';
 import { resolveTrick } from './trick.js';
 import { roundScore } from './scoring.js';
@@ -24,7 +24,7 @@ export function maxSeatsFor(rounds, opts) {
 }
 
 export function startMatch({
-  seed, seatCount, rounds, bonusOnlyIfHit, seaCreatures = false
+  seed, seatCount, rounds, bonusOnlyIfHit, seaCreatures = false, highSeas = false
 }) {
   const size = deckSize({ seaCreatures });
   if (seatCount * rounds > size) {
@@ -38,6 +38,7 @@ export function startMatch({
     rounds,
     bonusOnlyIfHit,
     seaCreatures,
+    highSeas,
     history: [],
     done: false
   };
@@ -48,7 +49,12 @@ export function startMatch({
  * (seed, round) so a match replays identically. */
 function dealRound(state, round) {
   const rng = makeRng(state.seed + round);
-  const deck = shuffle(buildDeck({ seaCreatures: state.seaCreatures }), rng);
+  const built = buildDeck({ seaCreatures: state.seaCreatures });
+  /* High seas bends who is likely to see a creature this round. The deck itself
+   * is unchanged -- still one copy of each. */
+  const deck = state.highSeas && state.seaCreatures
+    ? dealWithWeights(built, state.seatCount * round, roundWeights(state.seed, round), rng)
+    : shuffle(built, rng);
   const hands = [];
   for (let seat = 0; seat < state.seatCount; seat++) {
     hands.push(deck.slice(seat * round, seat * round + round));
@@ -239,6 +245,10 @@ export function publicView(state) {
     seatCount: state.seatCount,
     bonusOnlyIfHit: state.bonusOnlyIfHit,
     seaCreatures: !!state.seaCreatures,
+    highSeas: !!state.highSeas,
+    /* What is running hot this round, for the UI to show. */
+    weights: state.highSeas && state.seaCreatures
+      ? roundWeights(state.seed, state.round) : null,
     bids: revealed ? state.bids.slice() : state.bids.map(() => null),
     bidsIn: state.bids.map((b) => b !== null),
     tricksWon: state.tricksWon.slice(),
