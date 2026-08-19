@@ -172,12 +172,13 @@ export function makeAgent({ seat, tier, rng, search }) {
   const params = TIER_PARAMS[tier] || TIER_PARAMS.medium;
   const wantsSearch = params.search && search;
 
-  /* Search is best-effort: a missing worker, a timeout, or an outright
-   * exception must never cost the bot its turn. */
-  const trySearch = async (fn, args) => {
+  /* Search is best-effort: no search at all, a missing worker, a timeout, or
+   * an outright exception must never cost the bot its turn. The method is
+   * named rather than passed so `search` is never dereferenced when absent. */
+  const trySearch = async (method, args) => {
     if (!wantsSearch) return null;
     try {
-      return await fn(args);
+      return await search[method](args);
     } catch (e) {
       return null;
     }
@@ -185,7 +186,7 @@ export function makeAgent({ seat, tier, rng, search }) {
 
   return async function decide(view, hand) {
     if (view.phase === 'bidding') {
-      const bid = await trySearch(search.bid, { view, hand, seat, tier });
+      const bid = await trySearch('bid', { view, hand, seat, tier });
       if (Number.isInteger(bid)) return { type: 'BID', seat, bid };
       return {
         type: 'BID', seat,
@@ -193,7 +194,7 @@ export function makeAgent({ seat, tier, rng, search }) {
       };
     }
 
-    const play = await trySearch(search.play, { view, hand, seat, tier });
+    const play = await trySearch('play', { view, hand, seat, tier });
     if (play && play.cardId) return { type: 'PLAY', seat, ...play };
     return { type: 'PLAY', seat, ...choosePlay({ view, hand, seat, tier, rng }) };
   };

@@ -6,15 +6,26 @@
  *   - other GETs   -> stale-while-revalidate (instant from cache, refreshed online)
  * Bump CACHE to force installed clients to refresh after a deploy.
  */
-const CACHE = 'skull-king-v2';
+const CACHE = 'skull-king-v3';
 const ASSETS = [
   './',
   './index.html',
   './skull_king.webmanifest',
   './skull_king-icon.svg',
+  './play.html',
   './styles/theme.css',
+  './styles/play.css',
   './js/scoring.js',
-  './js/scoreboard.js'
+  './js/scoreboard.js',
+  './js/rng.js',
+  './js/deck.js',
+  './js/trick.js',
+  './js/engine.js',
+  './js/bots.js',
+  './js/search.js',
+  './js/search-client.js',
+  './js/bot-worker.js',
+  './js/runner.js'
 ];
 
 self.addEventListener('install', (event) => {

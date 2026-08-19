@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Skull King — Play vs Bots</title>
+<meta name="theme-color" content="#0b1d2a">
+<link rel="manifest" href="skull_king.webmanifest">
+<link rel="icon" href="skull_king-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="skull_king-icon.svg">
+<link rel="stylesheet" href="styles/theme.css">
+<link rel="stylesheet" href="styles/play.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="skull">☠️</span> Skull King <span class="skull">☠️</span></h1>
+    <p>Play against the crew · <a href="./" style="color:var(--muted)">back to the scorer</a></p>
+  </header>
+
+  <!-- SETUP -->
+  <section class="card" id="setup">
+    <h2 style="margin-bottom:14px;font-size:18px;">Take a Seat</h2>
+    <div class="row">
+      <label class="fld" style="flex:1;min-width:180px;">Your name
+        <input type="text" id="yourName" value="You" autocomplete="off">
+      </label>
+    </div>
+
+    <h3 style="margin:18px 0 10px;font-size:14px;color:var(--muted);">The crew</h3>
+    <div id="botList"></div>
+    <div class="row">
+      <button class="btn-ghost btn-sm" id="addBot">+ Add pirate</button>
+      <button class="btn-ghost btn-sm" id="removeBot">− Remove</button>
+    </div>
+
+    <div class="row" style="margin-top:18px;">
+      <label class="fld">Rounds
+        <input type="number" id="numRounds" value="10" min="1" max="20" style="width:90px;">
+      </label>
+      <label class="fld">Bot speed
+        <select id="botSpeed" style="width:auto;">
+          <option value="0">Instant</option>
+          <option value="400" selected>Brisk</option>
+          <option value="900">Relaxed</option>
+        </select>
+      </label>
+      <label class="fld" style="flex-direction:row;align-items:center;gap:8px;">
+        <input type="checkbox" id="bonusOnlyIfHit" style="width:auto;" checked>
+        Bonus only if bid is hit
+      </label>
+    </div>
+    <div class="setup-warn hidden" id="setupWarn"></div>
+    <div class="row" style="margin-top:16px;">
+      <button class="btn-ghost" id="resumeMatch" style="display:none;">Resume match</button>
+      <button class="btn-primary" id="startMatch" style="margin-left:auto;">Set Sail →</button>
+    </div>
+    <div class="setup-note">
+      Hard bots think ahead by simulating the unseen hands, so they take a moment longer.
+    </div>
+  </section>
+
+  <!-- TABLE -->
+  <section class="card hidden" id="table">
+    <div class="round-head">
+      <div>
+        <div class="round-title">Round <span id="roundNum">1</span> <span class="round-sub" id="roundOf"></span></div>
+        <div class="round-sub"><span id="cardsInfo"></span><span id="bidTally" class="bid-tally"></span></div>
+      </div>
+      <div class="row">
+        <button class="btn-ghost btn-sm" id="quitMatch">Quit</button>
+      </div>
+    </div>
+
+    <div class="seats" id="seats"></div>
+    <div class="trick-area" id="trickArea"></div>
+    <div class="toast" id="toast"></div>
+    <div class="status-line" id="statusLine"></div>
+
+    <!-- bidding controls -->
+    <div id="bidPanel" class="hidden" style="text-align:center;">
+      <div class="bid-stepper" id="bidStepper" style="justify-content:center;margin-bottom:12px;">
+        <button type="button" id="bidDown">−</button>
+        <span class="val" id="bidValue">0</span>
+        <button type="button" id="bidUp">+</button>
+      </div>
+      <button class="btn-primary" id="lockBid">Lock Bid</button>
+    </div>
+
+    <!-- tigress declaration -->
+    <div id="tigressPanel" class="hidden">
+      <div class="status-line">Play the Tigress as…</div>
+      <div class="tigress-choice">
+        <button class="btn-primary btn-sm" id="tigressPirate">Pirate</button>
+        <button class="btn-ghost btn-sm" id="tigressEscape">Escape</button>
+      </div>
+    </div>
+
+    <div class="hand" id="hand"></div>
+  </section>
+
+  <!-- ROUND SUMMARY -->
+  <section class="card hidden" id="roundSummary">
+    <h2 style="margin-bottom:14px;font-size:18px;">Round <span id="summaryRound"></span> done</h2>
+    <table class="summary-table" id="summaryTable"></table>
+    <div class="row" style="margin-top:16px;">
+      <button class="btn-primary" id="nextRoundBtn" style="margin-left:auto;">Next Round →</button>
+    </div>
+  </section>
+
+  <!-- SCOREBOARD -->
+  <section class="card hidden" id="scoreboardCard">
+    <h2 style="margin-bottom:14px;font-size:18px;">Scoreboard</h2>
+    <div style="overflow-x:auto;">
+      <table id="scoreTable"></table>
+    </div>
+    <div class="row" style="margin-top:14px;">
+      <button class="btn-primary btn-sm" id="showGraph">📈 Score Graph</button>
+      <button class="btn-ghost btn-sm hidden" id="rematch">Rematch (same deal)</button>
+      <button class="btn-ghost btn-sm hidden" id="newMatch">New Match</button>
+      <button class="btn-ghost btn-sm hidden" id="sendToScorer">Send to Scorer</button>
+    </div>
+  </section>
+
+  <!-- GRAPH MODAL -->
+  <div class="modal-backdrop hidden" id="graphModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>📈 Scores over time</h2>
+        <button class="modal-close" id="closeGraph" title="Close">&times;</button>
+      </div>
+      <div class="chart-wrap" id="chartWrap"></div>
+      <div class="chart-legend" id="chartLegend"></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { cardLabel, isNumber, DECK_SIZE } from './js/deck.js';
+import { randomSeed } from './js/rng.js';
+import {
+  startMatch, legalMovesFor, publicView, totalsOf, maxSeatsFor
+} from './js/engine.js';
+import { TIER_PARAMS, makeAgent } from './js/bots.js';
+import { createRunner, makeHumanAgent } from './js/runner.js';
+import { createSearchClient } from './js/search-client.js';
+import {
+  renderScoreTable, renderGraph, cumulativeSeries, escapeHtml, colorFor
+} from './js/scoreboard.js';
+
+const STORE_KEY = 'skullKingSim';
+const SCORER_KEY = 'skullKingGame';
+const BOT_NAMES = ['Blackbeard', 'Anne Bonny', 'Calico Jack', 'Mary Read', 'Henry Every'];
+
+const el = (id) => document.getElementById(id);
+const show = (node, on) => node.classList.toggle('hidden', !on);
+
+/* ---------- setup screen ---------- */
+
+let botConfigs = [
+  { name: BOT_NAMES[0], tier: 'medium' },
+  { name: BOT_NAMES[1], tier: 'easy' }
+];
+
+function renderBotList() {
+  el('botList').innerHTML = '';
+  botConfigs.forEach((bot, i) => {
+    const row = document.createElement('div');
+    row.className = 'bot-row';
+
+    const name = document.createElement('input');
+    name.type = 'text';
+    name.value = bot.name;
+    name.autocomplete = 'off';
+    name.oninput = () => { bot.name = name.value; };
+
+    const tier = document.createElement('select');
+    for (const [key, params] of Object.entries(TIER_PARAMS)) {
+      const opt = document.createElement('option');
+      opt.value = key;
+      opt.textContent = params.label;
+      if (key === bot.tier) opt.selected = true;
+      tier.appendChild(opt);
+    }
+    tier.onchange = () => { bot.tier = tier.value; };
+
+    row.appendChild(name);
+    row.appendChild(tier);
+    el('botList').appendChild(row);
+  });
+  validateSetup();
+}
+
+function validateSetup() {
+  const seats = botConfigs.length + 1;
+  const rounds = Math.max(1, Math.min(20, +el('numRounds').value || 10));
+  const needed = seats * rounds;
+  const bad = needed > DECK_SIZE;
+  el('setupWarn').textContent = bad
+    ? `${seats} seats over ${rounds} rounds needs ${needed} cards and the deck holds ${DECK_SIZE}. `
+      + `Drop to ${maxSeatsFor(rounds)} seats or ${Math.floor(DECK_SIZE / seats)} rounds.`
+    : '';
+  show(el('setupWarn'), bad);
+  el('startMatch').disabled = bad;
+  return !bad;
+}
+
+el('addBot').onclick = () => {
+  if (botConfigs.length >= 5) return;
+  botConfigs.push({ name: BOT_NAMES[botConfigs.length] || 'Pirate', tier: 'medium' });
+  renderBotList();
+};
+el('removeBot').onclick = () => {
+  if (botConfigs.length <= 1) return;
+  botConfigs.pop();
+  renderBotList();
+};
+el('numRounds').oninput = validateSetup;
+
+/* ---------- match wiring ---------- */
+
+let config = null;      /* { seats: [{name, tier, isHuman}], rounds, bonusOnlyIfHit, paceMs, seed } */
+let runner = null;
+let human = null;
+let searchClient = null;
+let lastState = null;
+let pendingBid = 0;
+let tigressPending = null;   /* the Tigress card awaiting a declaration */
+
+function makeSearch() {
+  if (searchClient) return searchClient;
+  searchClient = createSearchClient({
+    makeWorker: () => new Worker('./js/bot-worker.js', { type: 'module' })
+  });
+  return searchClient;
+}
+
+function buildAgents() {
+  return config.seats.map((seat, i) => {
+    if (seat.isHuman) return human;
+    return {
+      isHuman: false,
+      decide: makeAgent({
+        seat: i,
+        tier: seat.tier,
+        rng: Math.random,
+        search: TIER_PARAMS[seat.tier].search ? makeSearch() : null
+      })
+    };
+  });
+}
+
+function persist(state) {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify({ config, state }));
+  } catch (e) { /* storage full or blocked: the match still plays */ }
+}
+
+function clearSaved() {
+  try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+}
+
+function beginMatch(state) {
+  /* The loop renders after actions, so the human agent has to announce its
+   * own turn or the bid stepper and hand would never light up. */
+  human = makeHumanAgent({ onWait: () => { if (lastState) render(lastState); } });
+  runner = createRunner({
+    agents: buildAgents(),
+    paceMs: config.paceMs,
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    save: persist,
+    onUpdate: render,
+    onRoundEnd: showRoundSummary,
+    onError: (e) => console.warn('[skull king]', e.message)
+  });
+
+  show(el('setup'), false);
+  show(el('table'), true);
+  show(el('scoreboardCard'), true);
+  runner.run(state).then(finishMatch);
+}
+
+el('startMatch').onclick = () => {
+  if (!validateSetup()) return;
+  const rounds = Math.max(1, Math.min(20, +el('numRounds').value || 10));
+  config = {
+    seats: [
+      { name: el('yourName').value.trim() || 'You', isHuman: true },
+      ...botConfigs.map((b) => ({ name: b.name.trim() || 'Pirate', tier: b.tier, isHuman: false }))
+    ],
+    rounds,
+    bonusOnlyIfHit: el('bonusOnlyIfHit').checked,
+    paceMs: +el('botSpeed').value,
+    seed: randomSeed()
+  };
+  beginMatch(startMatch({
+    seed: config.seed,
+    seatCount: config.seats.length,
+    rounds: config.rounds,
+    bonusOnlyIfHit: config.bonusOnlyIfHit
+  }));
+};
+
+/* ---------- rendering ---------- */
+
+function cardNode(card, extraClass) {
+  const node = document.createElement('div');
+  const suit = isNumber(card) ? `suit-${card.suit}` : `kind-${card.k}`;
+  node.className = `card-face ${suit} ${extraClass || ''}`.trim();
+  if (isNumber(card)) {
+    node.innerHTML = `<span>${card.rank}</span><span class="pip">${card.suit === 'black' ? 'TRUMP' : card.suit.toUpperCase()}</span>`;
+  } else {
+    node.innerHTML = `<span class="special-name">${escapeHtml(cardLabel(card))}</span>`;
+  }
+  return node;
+}
+
+function renderSeats(state) {
+  const view = publicView(state);
+  el('seats').innerHTML = '';
+  config.seats.forEach((seat, i) => {
+    const box = document.createElement('div');
+    box.className = 'seat'
+      + (state.toAct === i ? ' to-act' : '')
+      + (seat.isHuman ? ' is-you' : '');
+    box.style.borderLeftColor = colorFor(i);
+
+    const bidText = view.bids[i] === null
+      ? (view.bidsIn[i] ? 'bid in' : 'bidding…')
+      : `bid <span class="seat-bid">${view.bids[i]}</span>`;
+
+    box.innerHTML =
+      `<span class="seat-name">${escapeHtml(seat.name)}</span>`
+      + `<span class="seat-line">${bidText} · won ${state.tricksWon[i]}</span>`
+      + (seat.isHuman ? '' : `<span class="seat-tier">${TIER_PARAMS[seat.tier].label}</span>`);
+    el('seats').appendChild(box);
+  });
+}
+
+function renderTrick(state) {
+  const area = el('trickArea');
+  area.innerHTML = '';
+  const trick = state.trick.length ? state.trick : (state.lastTrick ? state.lastTrick.plays : []);
+  const isPast = state.trick.length === 0 && state.lastTrick;
+
+  if (!trick.length) {
+    area.innerHTML = '<div class="trick-empty">No cards on the table yet.</div>';
+    return;
+  }
+  for (const played of trick) {
+    const slot = document.createElement('div');
+    slot.className = 'trick-slot'
+      + (isPast && state.lastTrick.winner === played.seat ? ' winning' : '');
+    const who = document.createElement('div');
+    who.className = 'who';
+    who.textContent = config.seats[played.seat].name
+      + (played.tigressAs ? ` (as ${played.tigressAs})` : '');
+    slot.appendChild(who);
+    slot.appendChild(cardNode(played.card));
+    area.appendChild(slot);
+  }
+}
+
+function renderHand(state) {
+  const hand = el('hand');
+  hand.innerHTML = '';
+  const myHand = state.hands[0] || [];
+  const myTurn = state.phase === 'playing' && state.toAct === 0 && human.pending();
+  const legal = myTurn ? new Set(legalMovesFor(state, 0).map((c) => c.id)) : null;
+
+  for (const card of myHand) {
+    const playable = myTurn && legal.has(card.id);
+    const node = cardNode(card,
+      myTurn ? (playable ? 'playable' : 'illegal') : '');
+    if (tigressPending && card.id === tigressPending.id) node.classList.add('chosen');
+    if (playable) {
+      node.onclick = () => {
+        if (card.k === 'tigress') {
+          tigressPending = card;
+          show(el('tigressPanel'), true);
+          renderHand(state);
+          return;
+        }
+        submitPlay(card.id);
+      };
+    }
+    hand.appendChild(node);
+  }
+}
+
+function renderStatus(state) {
+  const line = el('statusLine');
+  if (state.phase === 'bidding') {
+    line.innerHTML = state.toAct === 0
+      ? 'How many tricks will you take?'
+      : `Waiting for ${escapeHtml(config.seats[state.toAct].name)} to bid…`;
+    return;
+  }
+  if (state.phase !== 'playing') { line.textContent = ''; return; }
+
+  const need = (state.bids[0] || 0) - state.tricksWon[0];
+  const remaining = state.hands[0].length;
+  let mine;
+  if (need > 0) mine = `You need <span class="need">${need}</span> more from ${remaining}.`;
+  else if (need === 0) mine = 'Your bid is filled — <span class="need">duck everything</span>.';
+  else mine = `You are <span class="need">${-need}</span> over your bid.`;
+
+  line.innerHTML = state.toAct === 0
+    ? `Your turn. ${mine}`
+    : `${escapeHtml(config.seats[state.toAct].name)} is thinking… ${mine}`;
+}
+
+function renderToast(state) {
+  const t = el('toast');
+  if (state.trick.length === 0 && state.lastTrick) {
+    const { winner, bonus } = state.lastTrick;
+    const who = config.seats[winner].isHuman
+      ? 'You take' : `${config.seats[winner].name} takes`;
+    t.textContent = `${who} the trick` + (bonus ? ` · +${bonus} bonus` : '');
+  } else {
+    t.textContent = '';
+  }
+}
+
+function renderScoreboard(state) {
+  renderScoreTable(el('scoreTable'), {
+    names: config.seats.map((s) => s.name),
+    rounds: config.rounds,
+    scoreAt: (r, seat) => (state.history[r] ? state.history[r][seat].score : null),
+    totals: totalsOf(state),
+    highlightRound: state.round - 1
+  });
+}
+
+function render(state) {
+  lastState = state;
+  el('roundNum').textContent = state.round;
+  el('roundOf').textContent = `of ${state.rounds}`;
+  el('cardsInfo').textContent =
+    `${state.round} card${state.round > 1 ? 's' : ''} each`;
+
+  const bidTotal = state.bids.reduce((a, b) => a + (b || 0), 0);
+  const allBid = state.bids.every((b) => b !== null);
+  el('bidTally').textContent = allBid
+    ? `${bidTotal} of ${state.round} trick${state.round > 1 ? 's' : ''} bid` : '';
+  el('bidTally').className = 'bid-tally' + (!allBid ? ' hidden' :
+    bidTotal > state.round ? ' over' : bidTotal < state.round ? ' under' : '');
+
+  renderSeats(state);
+  renderTrick(state);
+  renderToast(state);
+  renderStatus(state);
+  renderHand(state);
+  renderScoreboard(state);
+
+  const myBidTurn = state.phase === 'bidding' && state.toAct === 0 && human.pending();
+  show(el('bidPanel'), myBidTurn);
+  if (myBidTurn) {
+    pendingBid = Math.min(pendingBid, state.round);
+    el('bidValue').textContent = pendingBid;
+  }
+  if (state.phase !== 'playing' || state.toAct !== 0) {
+    tigressPending = null;
+    show(el('tigressPanel'), false);
+  }
+}
+
+/* ---------- human input ---------- */
+
+el('bidDown').onclick = () => {
+  pendingBid = Math.max(0, pendingBid - 1);
+  el('bidValue').textContent = pendingBid;
+};
+el('bidUp').onclick = () => {
+  pendingBid = Math.min(lastState ? lastState.round : 10, pendingBid + 1);
+  el('bidValue').textContent = pendingBid;
+};
+el('lockBid').onclick = () => {
+  if (!human.pending()) return;
+  show(el('bidPanel'), false);
+  human.submit({ type: 'BID', seat: 0, bid: pendingBid });
+  pendingBid = 0;
+};
+
+function submitPlay(cardId, tigressAs) {
+  if (!human.pending()) return;
+  tigressPending = null;
+  show(el('tigressPanel'), false);
+  human.submit({ type: 'PLAY', seat: 0, cardId, tigressAs });
+}
+
+el('tigressPirate').onclick = () => tigressPending && submitPlay(tigressPending.id, 'pirate');
+el('tigressEscape').onclick = () => tigressPending && submitPlay(tigressPending.id, 'escape');
+
+/* ---------- round summary ---------- */
+
+function showRoundSummary(state) {
+  const row = state.history[state.round - 1];
+  el('summaryRound').textContent = state.round;
+  let html = '<thead><tr><th>Pirate</th><th>Bid</th><th>Won</th><th>Bonus</th><th>Score</th></tr></thead><tbody>';
+  config.seats.forEach((seat, i) => {
+    const cell = row[i];
+    const hit = cell.bid === cell.won;
+    html += `<tr><td>${escapeHtml(seat.name)}</td>`
+      + `<td>${cell.bid}</td>`
+      + `<td class="${hit ? 'hit' : 'miss'}">${cell.won}</td>`
+      + `<td>${cell.bonus ? '+' + cell.bonus : '—'}</td>`
+      + `<td class="${cell.score >= 0 ? 'hit' : 'miss'}">${cell.score > 0 ? '+' : ''}${cell.score}</td></tr>`;
+  });
+  el('summaryTable').innerHTML = html + '</tbody>';
+
+  show(el('roundSummary'), true);
+  show(el('table'), false);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  return new Promise((resolve) => {
+    el('nextRoundBtn').onclick = () => {
+      show(el('roundSummary'), false);
+      show(el('table'), true);
+      resolve();
+    };
+  });
+}
+
+/* ---------- match end ---------- */
+
+function finishMatch(state) {
+  if (!state.done) return;                /* quit, not finished */
+  show(el('table'), false);
+  show(el('roundSummary'), false);
+  show(el('scoreboardCard'), true);
+  el('toast').textContent = '';
+  for (const id of ['rematch', 'newMatch', 'sendToScorer']) show(el(id), true);
+  clearSaved();
+
+  const totals = totalsOf(state);
+  const best = Math.max(...totals);
+  const winners = config.seats.filter((_, i) => totals[i] === best).map((s) => s.name);
+  el('statusLine').innerHTML = `☠️ ${escapeHtml(winners.join(' & '))} take${winners.length > 1 ? '' : 's'} the booty!`;
+  show(el('table'), true);
+  show(el('hand'), false);
+  show(el('trickArea'), false);
+  show(el('bidPanel'), false);
+  openGraph();
+}
+
+el('rematch').onclick = () => {
+  for (const id of ['rematch', 'newMatch', 'sendToScorer']) show(el(id), false);
+  show(el('hand'), true);
+  show(el('trickArea'), true);
+  beginMatch(startMatch({
+    seed: config.seed,
+    seatCount: config.seats.length,
+    rounds: config.rounds,
+    bonusOnlyIfHit: config.bonusOnlyIfHit
+  }));
+};
+
+el('newMatch').onclick = () => {
+  if (runner) runner.stop();
+  clearSaved();
+  location.reload();
+};
+
+el('quitMatch').onclick = () => {
+  if (!confirm('Abandon this match?')) return;
+  if (runner) runner.stop();
+  clearSaved();
+  location.reload();
+};
+
+el('sendToScorer').onclick = () => {
+  const state = lastState;
+  let existing = null;
+  try { existing = localStorage.getItem(SCORER_KEY); } catch (e) {}
+  if (existing && !confirm('This replaces the game currently in the scorer. Continue?')) return;
+
+  const scorerGame = {
+    players: config.seats.map((s) => ({ name: s.name })),
+    numRounds: config.rounds,
+    bonusOnlyIfHit: config.bonusOnlyIfHit,
+    started: true,
+    current: config.rounds - 1,
+    rounds: state.history.map((row) =>
+      row.map((cell) => ({
+        bid: cell.bid, won: cell.won, bonus: cell.bonus, entered: true
+      })))
+  };
+  try {
+    localStorage.setItem(SCORER_KEY, JSON.stringify(scorerGame));
+    location.href = './';
+  } catch (e) {
+    alert('Could not write to storage.');
+  }
+};
+
+/* ---------- graph modal ---------- */
+
+function openGraph() {
+  const state = lastState;
+  const data = cumulativeSeries({
+    seats: config.seats.length,
+    rounds: config.rounds,
+    scoreAt: (r, seat) => (state.history[r] ? state.history[r][seat].score : null)
+  });
+  renderGraph({
+    wrapEl: el('chartWrap'),
+    legendEl: el('chartLegend'),
+    series: data.series,
+    lastRound: data.lastRound,
+    names: config.seats.map((s) => s.name),
+    totals: totalsOf(state),
+    emptyMessage: 'No scores yet — play a round to see the graph. ☠️'
+  });
+  show(el('graphModal'), true);
+}
+const closeGraph = () => show(el('graphModal'), false);
+el('showGraph').onclick = openGraph;
+el('closeGraph').onclick = closeGraph;
+el('graphModal').addEventListener('click', (e) => {
+  if (e.target === el('graphModal')) closeGraph();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeGraph();
+});
+
+/* ---------- resume ---------- */
+
+function loadSaved() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw);
+    /* A finished match is not resumable, but it is not junk either. */
+    if (saved && saved.state && saved.state.done) return null;
+    if (!saved || !saved.state || !saved.config) throw new Error('incomplete save');
+    return saved;
+  } catch (e) {
+    /* Corrupt or from an incompatible version: drop it rather than leaving a
+     * blob that can never be resumed. */
+    clearSaved();
+    return null;
+  }
+}
+
+const saved = loadSaved();
+if (saved) {
+  const btn = el('resumeMatch');
+  btn.style.display = '';
+  btn.textContent = `Resume round ${saved.state.round} of ${saved.state.rounds}`;
+  btn.onclick = () => {
+    config = saved.config;
+    beginMatch(saved.state);
+  };
+}
+
+renderBotList();
+
+/* ---------- service worker ---------- */
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./skull_king-sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>

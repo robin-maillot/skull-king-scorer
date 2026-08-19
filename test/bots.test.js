@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { card, legalMoves } from '../js/deck.js';
 import { makeRng } from '../js/rng.js';
 import { totalsOf } from '../js/engine.js';
-import { evaluateHand, chooseBid, choosePlay, TIER_PARAMS } from '../js/bots.js';
+import { evaluateHand, chooseBid, choosePlay, makeAgent, TIER_PARAMS } from '../js/bots.js';
 import { num, viewFor, runMatch } from './helpers.js';
 
 const TIERS = Object.keys(TIER_PARAMS);
@@ -196,4 +196,26 @@ test('a table of medium bots outscores a table of easy bots', () => {
   const easy = meanScore('easy');
   const medium = meanScore('medium');
   assert.ok(medium > easy, `medium ${medium.toFixed(1)} should beat easy ${easy.toFixed(1)}`);
+});
+
+test('an agent with no search attached still decides for itself', async () => {
+  const hand = [num('green', 9), card('escape'), num('black', 4)];
+  for (const tier of TIERS) {
+    const agent = makeAgent({ seat: 0, tier, rng: makeRng(1), search: null });
+
+    const bidView = viewFor({ seatCount: 2, round: 3, handSizes: [3, 3], toAct: 0 });
+    bidView.phase = 'bidding';
+    bidView.bids = [null, null];
+    const bidAction = await agent(bidView, hand);
+    assert.equal(bidAction.type, 'BID', `${tier} failed to bid`);
+    assert.ok(Number.isInteger(bidAction.bid));
+
+    const playView = viewFor({
+      seatCount: 2, round: 3, bids: [1, 1], tricksWon: [0, 0],
+      trick: [{ seat: 1, card: num('green', 5) }], toAct: 0, handSizes: [3, 2]
+    });
+    const playAction = await agent(playView, hand);
+    assert.equal(playAction.type, 'PLAY', `${tier} failed to play`);
+    assert.ok(playAction.cardId, `${tier} returned no card`);
+  }
 });

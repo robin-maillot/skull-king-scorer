@@ -1,0 +1,152 @@
+/* Simulator-only styles. The shared look lives in theme.css. */
+
+/* ---------- cards ---------- */
+
+.card-face {
+  width: 58px;
+  height: 82px;
+  border-radius: 9px;
+  border: 2px solid;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-weight: 800;
+  font-size: 22px;
+  line-height: 1;
+  background: var(--surface2);
+  border-color: var(--line);
+  color: var(--ink);
+  flex: 0 0 auto;
+  transition: transform .12s ease, box-shadow .12s ease, opacity .12s ease;
+  user-select: none;
+}
+.card-face .pip { font-size: 10px; font-weight: 700; letter-spacing: .06em; opacity: .8; }
+.card-face .special-name {
+  font-size: 11px;
+  text-align: center;
+  padding: 0 3px;
+  letter-spacing: .02em;
+}
+
+.suit-green  { background: #10402f; border-color: #3fcf8e; color: #ccffe8; }
+.suit-yellow { background: #4a3a0d; border-color: #f5c542; color: #fff3cd; }
+.suit-purple { background: #38204f; border-color: #c77dff; color: #f0dcff; }
+.suit-black  { background: #14181d; border-color: #8fb4d0; color: #eaf4ff; }
+
+.kind-skullking { background: #4a1119; border-color: #e8553b; color: #ffe0da; }
+.kind-pirate    { background: #3a2410; border-color: #ff9f1c; color: #ffe6c7; }
+.kind-mermaid   { background: #0e3b45; border-color: #2ec4b6; color: #d3fbf6; }
+.kind-tigress   { background: #4a2a10; border-color: #ffb703; color: #ffeccc; }
+.kind-escape    { background: #1c2b38; border-color: #5c7d99; color: #c6d8e6; }
+
+/* ---------- your hand ---------- */
+
+.hand {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 4px 0;
+}
+.hand .card-face.playable { cursor: pointer; }
+.hand .card-face.playable:hover { transform: translateY(-6px); box-shadow: 0 8px 18px rgba(0,0,0,.5); }
+.hand .card-face.illegal { opacity: .28; filter: grayscale(.6); cursor: not-allowed; }
+.hand .card-face.chosen { transform: translateY(-6px); box-shadow: 0 0 0 2px var(--gold); }
+
+/* ---------- the table ---------- */
+
+.seats {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.seat {
+  flex: 1 1 130px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 10px;
+  background: rgba(0,0,0,.18);
+  border-left: 4px solid var(--line);
+}
+.seat.to-act { background: rgba(245,197,66,.10); border-color: var(--gold-dim); }
+.seat.is-you .seat-name::after { content: ' (you)'; font-weight: 400; opacity: .6; }
+.seat-name { font-weight: 700; font-size: 14px; display: block; }
+.seat-line { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.seat-tier { display: block; margin-top: 2px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; opacity: .55; }
+.seat-bid { color: var(--gold); font-weight: 700; }
+
+.trick-area {
+  min-height: 132px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12px;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  margin-bottom: 14px;
+  background: rgba(0,0,0,.14);
+}
+.trick-slot { text-align: center; }
+.trick-slot .who { font-size: 11px; color: var(--muted); margin-bottom: 5px; }
+.trick-slot.winning .card-face { box-shadow: 0 0 0 2px var(--gold), 0 6px 16px rgba(0,0,0,.5); }
+.trick-empty { color: var(--muted); font-size: 13px; align-self: center; }
+
+.status-line {
+  text-align: center;
+  font-size: 14px;
+  margin-bottom: 12px;
+  min-height: 20px;
+  color: var(--ink);
+}
+.status-line .need { color: var(--gold); font-weight: 700; }
+.toast {
+  text-align: center;
+  font-size: 13px;
+  color: var(--green);
+  min-height: 18px;
+  margin-bottom: 8px;
+}
+
+/* ---------- setup ---------- */
+
+.bot-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.bot-row input[type=text] { flex: 1 1 140px; min-width: 120px; }
+.bot-row select { width: auto; }
+.setup-note { font-size: 12px; color: var(--muted); margin-top: 8px; }
+.setup-warn { font-size: 13px; color: var(--red); margin-top: 8px; }
+
+/* ---------- round summary ---------- */
+
+.summary-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.summary-table th, .summary-table td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+.summary-table th:first-child, .summary-table td:first-child { text-align: left; }
+.summary-table .hit { color: var(--green); font-weight: 700; }
+.summary-table .miss { color: var(--red); font-weight: 700; }
+
+.tigress-choice {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+@media (max-width: 520px) {
+  .card-face { width: 48px; height: 70px; font-size: 19px; }
+  .card-face .special-name { font-size: 9px; }
+  .seat { flex: 1 1 100px; }
+}

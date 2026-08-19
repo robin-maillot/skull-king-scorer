@@ -1,12 +1,20 @@
 # Skull King Scorer
 
-A standalone, offline-capable score keeper for the [Skull King](https://en.wikipedia.org/wiki/Skull_King) card game.
+A standalone, offline-capable score keeper **and playable simulator** for the
+[Skull King](https://en.wikipedia.org/wiki/Skull_King) card game.
 
-- **Pure static site** — single self-contained `index.html` (inline CSS/JS, no build step, no dependencies).
+- **Pure static site** — no build step, no bundler, no runtime dependencies. Plain ES modules.
 - **Installable PWA** — add it to your phone's home screen and it runs without a connection.
-- **Local only** — game state is saved in `localStorage`; nothing is sent to any server.
+- **Local only** — everything is saved in `localStorage`; nothing is sent to any server.
 
-## Features
+Two pages:
+
+| Page | What it is |
+|------|------------|
+| `index.html` | The scorer — keep score for a real game at a real table |
+| `play.html` | The simulator — actually play a hand against AI opponents |
+
+## Scorer features
 
 - Per-round bid / tricks-won / bonus entry with live score preview
 - Bids default to 0 and lock in when you tap **Save & Next**
@@ -16,24 +24,99 @@ A standalone, offline-capable score keeper for the [Skull King](https://en.wikip
 - Scoreboard + cumulative score graph
 - Mobile-first, touch-friendly layout
 
+## Simulator features
+
+- Full trick-taking play: deal, bid, then play the round out card by card
+- 2–6 seats (you plus 1–5 bots), each bot set to Easy, Medium, or Hard
+- Legal moves enforced in the UI — cards you may not play are dimmed
+- Tigress declared as Pirate or Escape when you play it
+- Capture bonuses, round summaries, scoreboard and score graph
+- Resumable: reload mid-match and pick up where you left off
+- **Send to Scorer** hands a finished match over to the scorer page
+
+### Rules implemented
+
+70 cards: 1–14 in three colour suits plus black (Jolly Roger) as permanent trump,
+5 Escape, 5 Pirate, 2 Mermaid, 1 Skull King, 1 Tigress.
+
+- Round N deals N cards; the round starter rotates, and the trick winner leads next.
+- The lead suit is set by the first **number** card. Specials set no suit, so a
+  Pirate or Skull King lead leaves every hand fully legal.
+- Follow the lead suit if you hold it; specials are always legal, so black trump
+  may not be played while you can still follow a colour.
+- Skull King > Pirates > Mermaids > Skull King, with the cycle broken by the rule
+  that a Mermaid always takes the Skull King — which also settles the three-way trick.
+- Bonuses to the trick winner: colour 14 +10, black 14 +20, Mermaid takes Skull
+  King +40, Skull King takes each Pirate +30, Pirate takes each Mermaid +20.
+
+### How the bots work
+
+All three tiers share one hand evaluator and one play policy. Play is need-driven:
+shed cheaply once the bid is filled, win with the cheapest sufficient card otherwise,
+and don't risk being overtaken when capture points are on the table.
+
+- **Easy** sees the table as if it were heads-up, so it overrates high cards, and it
+  blunders sometimes. It reads as plausibly bad rather than random.
+- **Medium** is the same policy with an accurate view of the table.
+- **Hard** adds determinized Monte Carlo search: it guesses the unseen hands
+  repeatedly — constrained by known hand sizes and by suits a seat has demonstrably
+  run out of — plays each guess out, and averages the round score. This runs in a Web
+  Worker under a wall-clock budget. If the worker is missing, slow, or fails, it
+  quietly falls back to the heuristic.
+
 ## Run locally
 
-A local HTTP server is required (service workers and the manifest don't work over `file://`):
+A local HTTP server is required (ES modules, service workers, and the manifest
+don't work over `file://`):
 
 ```bash
-python3 -m http.server   # then open http://localhost:8000
+python3 -m http.server
 ```
+
+Then open <http://localhost:8000>.
+
+## Tests
+
+Node's built-in test runner, no dependencies to install:
+
+```bash
+npm test
+```
+
+The engine, deck, trick resolution, scoring, bots, search, runner, and scoreboard
+builders are all covered. UI wiring is not — it is verified in a browser.
 
 ## Files
 
 | File | Purpose |
 |------|---------|
-| `index.html` | The entire app (markup, styles, logic) |
+| `index.html` | The scorer page |
+| `play.html` | The simulator page |
+| `styles/theme.css` | Shared look and feel |
+| `styles/play.css` | Simulator-only styles (cards, table, seats) |
+| `js/scoring.js` | Round scoring — the single source of truth for both pages |
+| `js/scoreboard.js` | Shared scoreboard table and score graph |
+| `js/deck.js` | Card model, deck, lead-suit and legal-move rules |
+| `js/trick.js` | Trick winner and capture bonuses |
+| `js/engine.js` | Pure game reducer: `startMatch` / `applyAction` / `advanceRound` |
+| `js/bots.js` | Hand evaluation, bid choice, play policy, difficulty tiers |
+| `js/search.js` | Determinized Monte Carlo search (the Hard tier) |
+| `js/bot-worker.js` | Web Worker that runs the search off the UI thread |
+| `js/search-client.js` | Main-thread side of the worker, with graceful degradation |
+| `js/runner.js` | The turn loop, pacing, and persistence |
+| `js/rng.js` | Seeded PRNG, so a deal can be replayed exactly |
 | `skull_king.webmanifest` | PWA manifest |
 | `skull_king-sw.js` | Service worker for offline caching |
 | `skull_king-icon.svg` | App icon |
+| `docs/superpowers/specs/` | Design spec for the simulator |
+
+Everything under `js/` is free of DOM access, so the same modules run in the page,
+inside the Web Worker, and in Node tests.
 
 ## Deploy
 
 Served via GitHub Pages from the `main` branch root. Push to `main` to publish.
-After changing the app, bump `CACHE` in `skull_king-sw.js` so installed clients pick up the new version.
+
+**After changing the app, bump `CACHE` in `skull_king-sw.js`** so installed clients
+pick up the new version, and add any new file to `ASSETS` in the same file or it
+will not be available offline.

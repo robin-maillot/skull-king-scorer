@@ -161,3 +161,40 @@ test('stopping the runner ends the loop early', async () => {
   assert.equal(final.phase, 'bidding');
   assert.ok(final.bids.filter((b) => b !== null).length >= 2);
 });
+
+test('a human agent announces when it starts waiting for input', async () => {
+  const waits = [];
+  const human = makeHumanAgent({ onWait: () => waits.push(true) });
+  const runner = createRunner({ agents: [human, botAgent(1), botAgent(2)] });
+  const finished = runner.run(match({ rounds: 1 }));
+
+  await flush();
+  assert.equal(waits.length, 1, 'the UI is told to show its bid controls');
+
+  human.submit({ type: 'BID', seat: 0, bid: 0 });
+  while (!runner.current().done) {
+    await flush();
+    if (human.pending()) {
+      const state = runner.current();
+      human.submit({ type: 'PLAY', seat: 0, cardId: legalMovesFor(state, 0)[0].id, tigressAs: 'pirate' });
+    }
+  }
+  await finished;
+  assert.equal(waits.length, 2, 'once to bid, once to play');
+});
+
+test('a human agent without an onWait hook still works', async () => {
+  const human = makeHumanAgent();
+  const runner = createRunner({ agents: [human, botAgent(1), botAgent(2)] });
+  const finished = runner.run(match({ rounds: 1 }));
+  while (!runner.current().done) {
+    await flush();
+    if (human.pending()) {
+      const state = runner.current();
+      human.submit(state.phase === 'bidding'
+        ? { type: 'BID', seat: 0, bid: 0 }
+        : { type: 'PLAY', seat: 0, cardId: legalMovesFor(state, 0)[0].id, tigressAs: 'pirate' });
+    }
+  }
+  assert.equal((await finished).phase, 'matchEnd');
+});

@@ -20,14 +20,20 @@ function fallbackAction(state, seat) {
 }
 
 /* An agent whose decision is supplied from outside -- the human seat.
- * decide() parks a promise; submit() resolves it. */
-export function makeHumanAgent() {
+ * decide() parks a promise; submit() resolves it.
+ *
+ * onWait fires the moment the promise is parked. The loop only renders after
+ * an action is applied, so without this the UI would never learn that it is
+ * the human's turn and would never show its controls. */
+export function makeHumanAgent({ onWait } = {}) {
   let resolve = null;
   return {
     isHuman: true,
     pending: () => resolve !== null,
-    decide() {
-      return new Promise((res) => { resolve = res; });
+    decide(view, hand) {
+      const promise = new Promise((res) => { resolve = res; });
+      if (onWait) onWait(view, hand);
+      return promise;
     },
     /* Returns false when nothing is waiting, so a stray tap is simply dropped. */
     submit(action) {
