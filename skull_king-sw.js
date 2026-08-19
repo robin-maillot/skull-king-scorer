@@ -1,18 +1,34 @@
-/* Service worker for the Skull King scorer PWA.
+/* Service worker for the Skull King PWA.
  *
- * This is a dedicated single-page site, so the worker owns its whole scope.
- * Strategy:
- *   - navigations  -> network-first, fall back to the cached page when offline
- *   - other GETs   -> stale-while-revalidate (instant from cache, refreshed online)
- * Bump CACHE to force installed clients to refresh after a deploy.
+ * This is a dedicated site, so the worker owns its whole scope.
+ *
+ * Strategy: NETWORK-FIRST for everything same-origin, with the cache as the
+ * offline fallback.
+ *
+ * It used to be stale-while-revalidate for everything but navigations, and that
+ * was a bug rather than a tuning choice. The pages and the modules are one
+ * program: a navigation fetched fresh HTML from the network while every
+ * `import` was answered instantly from the old cache, so the first load after
+ * any deploy ran NEW markup against OLD code. That shipped a simulator whose
+ * setup offered a "Sea creatures" checkbox to a cached `buildDeck()` that took
+ * no arguments and ignored it -- the option looked like it worked and the cards
+ * were never dealt.
+ *
+ * Bumping CACHE does not save that first load: the new worker only activates
+ * after the page has already imported the old modules. Serving app code
+ * network-first is what actually prevents a mixed-version load.
+ *
+ * The cost is a network round trip per file when online. These files are small
+ * and same-origin, and the offline story is unchanged: a failed fetch falls
+ * straight back to the cache.
  */
-const CACHE = 'skull-king-v6';
+const CACHE = 'skull-king-v7';
 const ASSETS = [
   './',
   './index.html',
+  './play.html',
   './skull_king.webmanifest',
   './skull_king-icon.svg',
-  './play.html',
   './styles/theme.css',
   './styles/play.css',
   './js/scoring.js',
@@ -29,7 +45,8 @@ const ASSETS = [
   './js/layout.js',
   './js/view/card-view.js',
   './js/view/table-view.js',
-  './js/view/motion.js'
+  './js/view/motion.js',
+  './js/cues.js'
 ];
 
 self.addEventListener('install', (event) => {
@@ -51,25 +68,26 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   if (new URL(req.url).origin !== self.location.origin) return;
 
-  // Page navigations: try the network, fall back to the cached app shell offline.
-  if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req).catch(() => caches.match('./index.html', { ignoreSearch: true }))
-    );
-    return;
-  }
-
-  // Everything else: serve from cache immediately, revalidate in the background.
-  event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((cached) => {
-      const network = fetch(req).then((resp) => {
-        if (resp && resp.status === 200 && resp.type === 'basic') {
-          const copy = resp.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
-        }
-        return resp;
-      }).catch(() => cached);
-      return cached || network;
-    })
-  );
+  event.respondWith(networkFirst(req));
 });
+
+async function networkFirst(req) {
+  try {
+    const fresh = await fetch(req);
+    /* Keep the cache current, so the offline copy is the last thing that worked. */
+    if (fresh && fresh.status === 200 && fresh.type === 'basic') {
+      const copy = fresh.clone();
+      caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+    }
+    return fresh;
+  } catch (e) {
+    const cached = await caches.match(req, { ignoreSearch: true });
+    if (cached) return cached;
+    /* An uncached page request offline still gets the app shell. */
+    if (req.mode === 'navigate') {
+      const shell = await caches.match('./index.html', { ignoreSearch: true });
+      if (shell) return shell;
+    }
+    throw e;
+  }
+}

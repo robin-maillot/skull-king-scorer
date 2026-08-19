@@ -160,6 +160,7 @@ import {
   renderSeats, renderPlayed, renderCentre, playedSlotFor
 } from './js/view/table-view.js';
 import { createMotion, durationFor } from './js/view/motion.js';
+import { handRevealKey } from './js/cues.js';
 
 const STORE_KEY = 'skullKingSim';
 const SCORER_KEY = 'skullKingGame';
@@ -252,6 +253,7 @@ let lastState = null;
 let pendingBid = 0;
 let tigressPending = null;   /* the Tigress card awaiting a declaration */
 let seatNodes = null;        /* seat index -> element, for measuring flights */
+let lastScrollKey = null;    /* what the hand was last scrolled into view for */
 let motion = null;
 let motionDuration = 0;
 
@@ -308,6 +310,7 @@ function beginMatch(state) {
   });
 
   if (motion) motion.clear();
+  lastScrollKey = null;
   show(el('setup'), false);
   show(el('table'), true);
   show(el('scoreboardCard'), true);
@@ -560,6 +563,8 @@ function render(state) {
     tigressPending = null;
     show(el('tigressPanel'), false);
   }
+
+  revealHand(state);
 }
 
 /* Slide the played card in, then sweep the trick if it just completed. Never
@@ -586,6 +591,34 @@ function runMotion(plan, sourceRect) {
       if (lastState === forState) motion.sweepTrick({ nodes, winnerRect });
     }, motionDuration + 140);
   }
+}
+
+/* Bring your cards into view.
+ *
+ * Wanted at exactly two moments on a phone: when a round is dealt (so you can
+ * see the hand you are bidding on) and once your bid is locked (so you can
+ * play). Keyed so it fires then and not on every render, which would fight you
+ * for the scroll position all game. */
+function revealHand(state) {
+  const awaitingBid = state.phase === 'bidding' && state.toAct === 0 && human.pending();
+  const key = handRevealKey(state, awaitingBid);
+  if (!key || key === lastScrollKey) return;
+
+  const hand = el('hand');
+  if (!hand) return;
+  lastScrollKey = key;
+
+  /* Called directly rather than inside requestAnimationFrame. The DOM is
+   * already updated by this point and scrollIntoView forces its own layout, and
+   * rAF does not fire while the page is hidden -- which would silently skip the
+   * scroll for a round dealt while the player was in another app, with the key
+   * already spent so it never tried again. */
+  const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  hand.scrollIntoView({
+    behavior: smooth ? 'smooth' : 'auto',
+    block: 'end',
+    inline: 'nearest'
+  });
 }
 
 /* ---------- human input ---------- */
@@ -784,6 +817,20 @@ renderBotList();
 /* ---------- service worker ---------- */
 
 if ('serviceWorker' in navigator) {
+  /* A worker already in charge when this page loaded is serving the old build.
+   * When a newer one takes over, reload once so markup and modules come from
+   * the same version. Skipped mid-match, where a reload would yank the table
+   * out from under you -- the fresh build arrives next time the app opens. */
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return;                      /* first ever install */
+    if (runner && lastState && !lastState.done) return;
+    try {
+      if (sessionStorage.getItem('skFreshened')) return;
+      sessionStorage.setItem('skFreshened', '1');
+    } catch (e) { /* private mode: reload once anyway */ }
+    location.reload();
+  });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./skull_king-sw.js').catch(() => {});
   });

@@ -496,6 +496,17 @@ import {
   // ---------- offline support (PWA) ----------
   // Cache the page so it runs without a connection once added to the home screen.
   if ("serviceWorker" in navigator) {
+    // A worker that was already in charge when this page loaded is serving the
+    // old build. When a newer one takes over, reload once so the markup and the
+    // modules come from the same version -- the alternative is one more load of
+    // new HTML against stale code. Guarded so it can never loop.
+    var hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (!hadController) return;                       // first ever install
+      if (sessionStorage.getItem("skFreshened")) return;
+      try { sessionStorage.setItem("skFreshened", "1"); } catch (e) {}
+      location.reload();
+    });
     window.addEventListener("load", function () {
       navigator.serviceWorker.register("skull_king-sw.js").catch(function () {});
     });

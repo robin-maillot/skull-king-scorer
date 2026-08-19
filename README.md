@@ -34,6 +34,8 @@ Two pages:
 - Capture bonuses, round summaries, scoreboard and score graph
 - Resumable: reload mid-match and pick up where you left off
 - **Send to Scorer** hands a finished match over to the scorer page
+- On a phone, your hand is scrolled into view when a round is dealt and again once
+  you lock your bid
 
 ### Rules implemented
 
@@ -175,6 +177,15 @@ Shared by both pages. Worth knowing if you touch it:
 
 Served via GitHub Pages from the `main` branch root. Push to `main` to publish.
 
-**After changing the app, bump `CACHE` in `skull_king-sw.js`** so installed clients
-pick up the new version, and add any new file to `ASSETS` in the same file or it
-will not be available offline.
+**Add any new file to `ASSETS` in `skull_king-sw.js`**, or it will not be available
+offline, and bump `CACHE` so installed clients replace their copies.
+
+The worker serves same-origin requests **network-first**, with the cache as the
+offline fallback. That is deliberate: it used to serve everything but navigations
+cache-first, which meant the first load after any deploy ran fresh HTML against
+stale modules. That shipped a simulator offering a "Sea creatures" checkbox to a
+cached `buildDeck()` that ignored it — the option looked like it worked and the
+cards were never dealt. Bumping `CACHE` cannot fix that load, because the new
+worker only activates after the page has already imported the old modules. Both
+pages also reload themselves once when a newer worker takes over, so markup and
+modules always come from the same build.
