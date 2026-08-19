@@ -181,6 +181,35 @@ export function advanceRound(state) {
   return dealRound(state, state.round + 1);
 }
 
+/* Build a mid-round state directly, for Monte Carlo rollouts. Search uses
+ * this so its rollouts go through the real applyAction rather than a second,
+ * drifting copy of the rules. */
+export function stateForRollout({
+  seatCount, round, rounds, bonusOnlyIfHit,
+  hands, bids, tricksWon, bonuses, trick, trickLead, toAct
+}) {
+  return {
+    version: STATE_VERSION,
+    seed: 0,
+    seatCount,
+    round,
+    rounds,
+    bonusOnlyIfHit,
+    phase: 'playing',
+    hands: hands.map((h) => h.slice()),
+    bids: bids.slice(),
+    tricksWon: tricksWon.slice(),
+    bonuses: bonuses.slice(),
+    trick: trick.slice(),
+    trickLead,
+    toAct,
+    completedTricks: [],
+    lastTrick: null,
+    history: [],
+    done: false
+  };
+}
+
 export function totalsOf(state) {
   return Array.from({ length: state.seatCount }, (_, seat) =>
     state.history.reduce((sum, row) => sum + (row[seat] ? row[seat].score : 0), 0));

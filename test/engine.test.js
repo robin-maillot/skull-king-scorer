@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildDeck, legalMoves } from '../js/deck.js';
+import { buildDeck, legalMoves, card } from '../js/deck.js';
 import {
-  startMatch, applyAction, advanceRound, publicView, legalMovesFor, totalsOf
+  startMatch, applyAction, advanceRound, publicView, legalMovesFor, totalsOf,
+  stateForRollout
 } from '../js/engine.js';
 
 const opts = (over = {}) => ({
@@ -241,4 +242,20 @@ test('applying an action never mutates the state passed in', () => {
   const before = JSON.stringify(s);
   applyAction(s, { type: 'BID', seat: 0, bid: 1 });
   assert.equal(JSON.stringify(s), before);
+});
+
+test('a rollout state can be built mid-round and played to the end', () => {
+  const s = stateForRollout({
+    seatCount: 2, round: 2, rounds: 10, bonusOnlyIfHit: true,
+    hands: [[card('num', 'green', 9), card('escape')],
+            [card('num', 'green', 3), card('pirate')]],
+    bids: [1, 1], tricksWon: [0, 0], bonuses: [0, 0],
+    trick: [], trickLead: 0, toAct: 0
+  });
+  assert.equal(s.phase, 'playing');
+  assert.equal(s.toAct, 0);
+  const done = playOutRound(s);
+  assert.equal(done.phase, 'roundEnd');
+  assert.equal(done.tricksWon.reduce((a, b) => a + b, 0), 2);
+  assert.equal(done.history[1].length, 2, 'scores recorded against round 2');
 });
