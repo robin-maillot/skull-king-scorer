@@ -21,7 +21,7 @@ Two pages:
 - Bonus picker (presets 0–50 or a custom amount)
 - Optional "bonus only if bid is hit" scoring rule
 - Rotating round-starter highlight and a per-round bid tally
-- Scoreboard + cumulative score graph
+- Scoreboard + cumulative score graph, with a hover crosshair and per-round tooltip
 - Mobile-first, touch-friendly layout
 
 ## Simulator features
@@ -125,7 +125,7 @@ builders are all covered. UI wiring is not — it is verified in a browser.
 | `styles/theme.css` | Shared look and feel |
 | `styles/play.css` | Simulator-only styles (cards, table, seats) |
 | `js/scoring.js` | Round scoring — the single source of truth for both pages |
-| `js/scoreboard.js` | Shared scoreboard table and score graph |
+| `js/scoreboard.js` | Shared scoreboard table, score graph, and series palette |
 | `js/deck.js` | Card model, deck, lead-suit and legal-move rules, hand sorting |
 | `js/layout.js` | Pure geometry for the round table and the fanned hand |
 | `js/view/card-view.js` | Builds card elements |
@@ -147,6 +147,29 @@ builders are all covered. UI wiring is not — it is verified in a browser.
 Everything under `js/` is free of DOM access **except `js/view/`**, so the engine,
 bots, search, scoring and geometry all run unchanged in the page, inside the Web
 Worker, and in Node tests. The view modules are thin glue over those.
+
+## The score graph
+
+Shared by both pages. Worth knowing if you touch it:
+
+- **Ticks are round numbers**, stepped from the 1 / 2 / 2.5 / 5 family, with the
+  domain extended outward to whole multiples. Fractional steps are floored at 1,
+  because scores are whole points.
+- **Lines are straight on purpose.** Scores exist only at round boundaries, so a
+  smoothed curve would draw scores that never happened.
+- **One marker per line**, at its final score, plus a direct label naming that
+  player — so colour is never the only carrier of identity. The legend stays as
+  the fallback, and the scoreboard table is the non-hover route to every number.
+- **Two geometries, not one scaled one.** An SVG stretches to its container, so a
+  700-wide viewBox on a phone renders every label at half size. Below 520px the
+  chart switches to a 380-wide coordinate space, which keeps text near 1:1.
+- **The series palette is validated, not chosen by eye.** Its eight hues pass
+  checks for lightness band, chroma floor, colour-vision-deficiency separation and
+  contrast against the dark surface. The palette it replaced had a purple and a
+  blue only ΔE 3.5 apart under deuteranopia, against a minimum of 8 — effectively
+  one colour for roughly one man in twelve. **Re-validate before re-ordering or
+  substituting a hue**: the guarantee is about adjacent pairs. `colorFor` also
+  drives the simulator's seat colours.
 
 ## Deploy
 

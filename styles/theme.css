@@ -188,15 +188,85 @@
   .bonus-custom input { flex: 1; }
   .bonus-custom.hidden { display: none !important; }
 
-  .chart-wrap { width: 100%; overflow-x: auto; }
+  .chart-wrap { width: 100%; overflow-x: auto; position: relative; }
   .chart-legend { display: flex; flex-wrap: wrap; gap: 12px 18px; margin-top: 16px; justify-content: center; }
   .chart-legend .item { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; }
   .chart-legend .swatch { width: 14px; height: 14px; border-radius: 4px; }
   .chart-empty { text-align: center; color: var(--muted); padding: 40px 0; }
-  svg .grid { stroke: var(--line); stroke-width: 1; opacity: .5; }
+  /* Score graph. The grid recedes so the lines carry the chart; zero is the one
+     gridline worth seeing, because crossing it is what this game does to you. */
+  svg .grid { stroke: var(--line); stroke-width: 1; opacity: .32; }
+  svg .zero-line { stroke: rgba(234, 244, 255, .40); stroke-width: 1.5; }
   svg .axis-text { fill: var(--muted); font-size: 11px; }
-  svg .line { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+  svg .tick-text { fill: #7f9fb8; font-size: 11px; }
+  svg .axis-label {
+    fill: var(--muted); font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+  }
+  svg .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  svg .line-lead { stroke-width: 3.5; }
   svg .dot { stroke: var(--bg2); stroke-width: 1.5; }
+  /* One marker per line, at its final score, ringed so it reads where lines cross. */
+  svg .dot-end { stroke: var(--bg2); stroke-width: 2; }
+  svg .end-label { font-size: 12px; font-weight: 700; }
+  svg.chart-compact .end-label { font-size: 11px; }
+  svg .end-total { font-size: 11px; font-weight: 600; fill: var(--muted); }
+  svg .crosshair { stroke: rgba(245, 197, 66, .55); stroke-width: 1; stroke-dasharray: 3 3; }
+  svg .hover-col { cursor: crosshair; }
+
+  /* Crosshair tooltip. An addition to the table, never a replacement for it. */
+  .chart-tip {
+    position: absolute;
+    top: 10px;
+    z-index: 5;
+    display: none;
+    min-width: 132px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: rgba(6, 20, 32, .94);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, .5);
+    font-size: 12px;
+    pointer-events: none;
+  }
+  .chart-tip.shown { display: block; }
+  .chart-tip .tip-head {
+    color: var(--gold);
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: .04em;
+    margin-bottom: 6px;
+  }
+  .chart-tip .tip-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 1px 0;
+  }
+  .chart-tip .tip-swatch {
+    width: 9px; height: 9px; border-radius: 3px; flex: 0 0 auto;
+  }
+  .chart-tip .tip-name {
+    flex: 1 1 auto;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100px;
+  }
+  .chart-tip .tip-value { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  @media (max-width: 520px) {
+    /* The tooltip is HTML, so it does not shrink with the chart. Keep it from
+       swallowing the plot it is describing. */
+    .chart-tip { min-width: 108px; padding: 6px 8px; font-size: 11px; }
+    .chart-tip .tip-head { font-size: 10px; margin-bottom: 4px; }
+    .chart-tip .tip-name { max-width: 74px; }
+    .chart-tip .tip-row { gap: 5px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    svg .hover-col { cursor: default; }
+  }
 
   footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 30px; }
   .toolbar { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }

@@ -78,13 +78,17 @@ test('nobody is marked as leader when every total is zero', () => {
   assert.ok(!html.includes('pos-1'));
 });
 
-test('the graph draws one line and one dot per point per player', () => {
-  const svg = graphSvg({ series: [[0, 10, 20], [0, -10, 5]], lastRound: 1 });
+test('the graph draws one line per player and one marker per line', () => {
+  const svg = graphSvg({
+    series: [[0, 10, 20], [0, -10, 5]], lastRound: 1,
+    names: ['Anne', 'Mary'], totals: [20, 5]
+  });
   assert.match(svg, /^<svg/);
   assert.match(svg, /<\/svg>$/);
-  assert.equal((svg.match(/<path class='line'/g) || []).length, 2);
-  assert.equal((svg.match(/<circle/g) || []).length, 6);
-  assert.match(svg, /R1/, 'round labels on the x axis');
+  assert.equal((svg.match(/<path/g) || []).length, 2);
+  /* One end marker each, not one per point: see test/graph.test.js. */
+  assert.equal((svg.match(/<circle/g) || []).length, 2);
+  assert.match(svg, /round/, 'the x axis is labelled');
 });
 
 test('the graph is empty when nothing has been played', () => {
