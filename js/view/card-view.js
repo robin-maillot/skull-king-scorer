@@ -20,7 +20,10 @@ const SPECIAL_GLYPH = {
   pirate: '🏴‍☠️',
   mermaid: '🧜‍♀️',
   tigress: '🐯',
-  escape: '🏳️'
+  escape: '🏳️',
+  kraken: '🦑',
+  whale: '🐋',
+  shrimp: '🦐'
 };
 
 export function glyphFor(card) {
@@ -48,7 +51,12 @@ export function cardNode(card, { size = 'hand', extra = '' } = {}) {
     node.setAttribute('aria-label',
       `${card.rank} of ${card.suit === 'black' ? 'trump' : card.suit}`);
   } else {
+    /* Specials get the same corner mark as numbers. In a fanned hand the
+     * neighbouring card covers everything but the left edge, so the corner is
+     * the only part guaranteed to stay visible -- the centred emblem and the
+     * name strip can both be clipped. */
     node.innerHTML = wash
+      + `<span class="corner" aria-hidden="true">${glyph}</span>`
       + `<span class="emblem" aria-hidden="true">${glyph}</span>`
       + `<span class="spname">${cardLabel(card)}</span>`;
     node.setAttribute('aria-label', cardLabel(card));

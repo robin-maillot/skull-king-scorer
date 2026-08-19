@@ -12,22 +12,24 @@
  * Phases: 'bidding' -> 'playing' -> 'roundEnd' -> ... -> 'matchEnd'
  */
 
-import { buildDeck, legalMoves } from './deck.js';
+import { buildDeck, legalMoves, deckSize } from './deck.js';
 import { makeRng, shuffle } from './rng.js';
 import { resolveTrick } from './trick.js';
 import { roundScore } from './scoring.js';
-import { DECK_SIZE } from './deck.js';
 
 export const STATE_VERSION = 1;
 
-export function maxSeatsFor(rounds) {
-  return Math.floor(DECK_SIZE / Math.max(1, rounds));
+export function maxSeatsFor(rounds, opts) {
+  return Math.floor(deckSize(opts) / Math.max(1, rounds));
 }
 
-export function startMatch({ seed, seatCount, rounds, bonusOnlyIfHit }) {
-  if (seatCount * rounds > DECK_SIZE) {
+export function startMatch({
+  seed, seatCount, rounds, bonusOnlyIfHit, seaCreatures = false
+}) {
+  const size = deckSize({ seaCreatures });
+  if (seatCount * rounds > size) {
     throw new Error(
-      `${seatCount} seats over ${rounds} rounds needs ${seatCount * rounds} cards, deck holds ${DECK_SIZE}`);
+      `${seatCount} seats over ${rounds} rounds needs ${seatCount * rounds} cards, deck holds ${size}`);
   }
   const base = {
     version: STATE_VERSION,
@@ -35,6 +37,7 @@ export function startMatch({ seed, seatCount, rounds, bonusOnlyIfHit }) {
     seatCount,
     rounds,
     bonusOnlyIfHit,
+    seaCreatures,
     history: [],
     done: false
   };
@@ -45,7 +48,7 @@ export function startMatch({ seed, seatCount, rounds, bonusOnlyIfHit }) {
  * (seed, round) so a match replays identically. */
 function dealRound(state, round) {
   const rng = makeRng(state.seed + round);
-  const deck = shuffle(buildDeck(), rng);
+  const deck = shuffle(buildDeck({ seaCreatures: state.seaCreatures }), rng);
   const hands = [];
   for (let seat = 0; seat < state.seatCount; seat++) {
     hands.push(deck.slice(seat * round, seat * round + round));
@@ -141,19 +144,26 @@ function applyPlay(state, { seat, cardId, tigressAs }) {
     return next;
   }
 
-  /* Trick complete. */
-  const { winner, bonus } = resolveTrick(next.trick);
-  const completed = { plays: next.trick, winner, bonus };
-  next.tricksWon[winner] += 1;
-  next.bonuses[winner] += bonus;
+  /* Trick complete. The Kraken -- and the Whale or Shrimp when there are no
+   * number cards to rank -- leave a trick with no winner at all. */
+  const { winner, bonus, voided, wouldHaveWon } = resolveTrick(next.trick);
+  const completed = { plays: next.trick, winner, bonus, voided: !!voided };
+  if (winner !== null) {
+    next.tricksWon[winner] += 1;
+    next.bonuses[winner] += bonus;
+  }
   next.completedTricks = [...next.completedTricks, completed];
   next.lastTrick = completed;
   next.trick = [];
 
-  if (next.hands[winner].length === 0) return closeRound(next);
+  /* Cannot key the end of the round off the winner's hand: there may be no
+   * winner. Every hand empties together, so ask them all. */
+  if (next.hands.every((h) => h.length === 0)) return closeRound(next);
 
-  next.trickLead = winner;
-  next.toAct = winner;
+  /* A voided trick still has to hand the lead to somebody sensible. */
+  const leads = winner !== null ? winner : wouldHaveWon;
+  next.trickLead = leads;
+  next.toAct = leads;
   return next;
 }
 
@@ -185,7 +195,7 @@ export function advanceRound(state) {
  * this so its rollouts go through the real applyAction rather than a second,
  * drifting copy of the rules. */
 export function stateForRollout({
-  seatCount, round, rounds, bonusOnlyIfHit,
+  seatCount, round, rounds, bonusOnlyIfHit, seaCreatures = false,
   hands, bids, tricksWon, bonuses, trick, trickLead, toAct
 }) {
   return {
@@ -195,6 +205,7 @@ export function stateForRollout({
     round,
     rounds,
     bonusOnlyIfHit,
+    seaCreatures,
     phase: 'playing',
     hands: hands.map((h) => h.slice()),
     bids: bids.slice(),
@@ -227,6 +238,7 @@ export function publicView(state) {
     phase: state.phase,
     seatCount: state.seatCount,
     bonusOnlyIfHit: state.bonusOnlyIfHit,
+    seaCreatures: !!state.seaCreatures,
     bids: revealed ? state.bids.slice() : state.bids.map(() => null),
     bidsIn: state.bids.map((b) => b !== null),
     tricksWon: state.tricksWon.slice(),

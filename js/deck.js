@@ -17,9 +17,22 @@ const SPECIAL_COUNTS = {
   escape: 5, pirate: 5, mermaid: 2, skullking: 1, tigress: 1
 };
 
-export const DECK_SIZE =
-  SUITS.length * MAX_RANK +
-  Object.values(SPECIAL_COUNTS).reduce((a, b) => a + b, 0);
+/* Optional extras. None of them can ever win a trick; each changes how the
+ * trick resolves. See js/trick.js. */
+const SEA_CREATURE_COUNTS = { kraken: 1, whale: 1, shrimp: 1 };
+
+export const SEA_CREATURE_KINDS = Object.keys(SEA_CREATURE_COUNTS);
+
+function countsFor(seaCreatures) {
+  return seaCreatures
+    ? { ...SPECIAL_COUNTS, ...SEA_CREATURE_COUNTS }
+    : SPECIAL_COUNTS;
+}
+
+export function deckSize({ seaCreatures = false } = {}) {
+  return SUITS.length * MAX_RANK
+    + Object.values(countsFor(seaCreatures)).reduce((a, b) => a + b, 0);
+}
 
 /* Build one card. Ids are canonical, so card('pirate') always has the same id;
  * buildDeck suffixes duplicates to keep every card in a deck distinct. */
@@ -28,12 +41,12 @@ export function card(k, suit, rank) {
   return { k, id: k };
 }
 
-export function buildDeck() {
+export function buildDeck({ seaCreatures = false } = {}) {
   const deck = [];
   for (const suit of SUITS) {
     for (let rank = 1; rank <= MAX_RANK; rank++) deck.push(card('num', suit, rank));
   }
-  for (const [k, n] of Object.entries(SPECIAL_COUNTS)) {
+  for (const [k, n] of Object.entries(countsFor(seaCreatures))) {
     for (let i = 1; i <= n; i++) {
       deck.push(n === 1 ? card(k) : { ...card(k), id: `${k}-${i}` });
     }
@@ -75,7 +88,8 @@ export function legalMoves(hand, trick) {
 
 const SPECIAL_LABELS = {
   escape: 'Escape', pirate: 'Pirate', mermaid: 'Mermaid',
-  skullking: 'Skull King', tigress: 'Tigress'
+  skullking: 'Skull King', tigress: 'Tigress',
+  kraken: 'Kraken', whale: 'White Whale', shrimp: 'Tiny Shrimp'
 };
 
 export function cardLabel(c) {
@@ -90,15 +104,23 @@ export function cardLabel(c) {
  * whether you can follow suit. */
 const COLOUR_ORDER = { green: 0, yellow: 1, purple: 2 };
 const SPECIAL_ORDER = { tigress: 0, mermaid: 1, pirate: 2, skullking: 3 };
+const SEA_CREATURE_ORDER = { kraken: 0, whale: 1, shrimp: 2 };
 
+/* Bands, left to right: escapes, sea creatures, the three colour suits, black
+ * trump, then the winning specials. Everything that cannot take a trick
+ * gathers on the left, where the junk lives. */
 function bandOf(c) {
   if (c.k === 'escape') return 0;
-  if (isNumber(c)) return c.suit === 'black' ? 4 : 1 + COLOUR_ORDER[c.suit];
-  return 5;
+  if (SEA_CREATURE_ORDER[c.k] !== undefined) return 1;
+  if (isNumber(c)) return c.suit === 'black' ? 6 : 2 + COLOUR_ORDER[c.suit];
+  return 7;
 }
 
 function withinBand(a, b) {
   if (isNumber(a) && isNumber(b)) return a.rank - b.rank;
+  if (SEA_CREATURE_ORDER[a.k] !== undefined && SEA_CREATURE_ORDER[b.k] !== undefined) {
+    return SEA_CREATURE_ORDER[a.k] - SEA_CREATURE_ORDER[b.k];
+  }
   if (isSpecial(a) && isSpecial(b)) {
     return (SPECIAL_ORDER[a.k] || 0) - (SPECIAL_ORDER[b.k] || 0);
   }

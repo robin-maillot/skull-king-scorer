@@ -49,6 +49,14 @@
         <input type="checkbox" id="bonusOnlyIfHit" style="width:auto;" checked>
         Bonus only if bid is hit
       </label>
+      <label class="fld" style="flex-direction:row;align-items:center;gap:8px;">
+        <input type="checkbox" id="seaCreatures" style="width:auto;">
+        🦑 Sea creatures
+      </label>
+    </div>
+    <div class="setup-note">
+      Sea creatures add the Kraken (voids the trick), the White Whale (highest number
+      wins, specials are powerless) and the Tiny Shrimp (lowest number wins).
     </div>
     <div class="setup-warn hidden" id="setupWarn"></div>
     <div class="row" style="margin-top:16px;">
@@ -135,7 +143,7 @@
 </div>
 
 <script type="module">
-import { DECK_SIZE, sortHand, legalMoves } from './js/deck.js';
+import { deckSize, sortHand, legalMoves } from './js/deck.js';
 import { randomSeed } from './js/rng.js';
 import {
   startMatch, publicView, totalsOf, maxSeatsFor
@@ -200,10 +208,12 @@ function validateSetup() {
   const seats = botConfigs.length + 1;
   const rounds = Math.max(1, Math.min(20, +el('numRounds').value || 10));
   const needed = seats * rounds;
-  const bad = needed > DECK_SIZE;
+  const opts = { seaCreatures: el('seaCreatures').checked };
+  const size = deckSize(opts);
+  const bad = needed > size;
   el('setupWarn').textContent = bad
-    ? `${seats} seats over ${rounds} rounds needs ${needed} cards and the deck holds ${DECK_SIZE}. `
-      + `Drop to ${maxSeatsFor(rounds)} seats or ${Math.floor(DECK_SIZE / seats)} rounds.`
+    ? `${seats} seats over ${rounds} rounds needs ${needed} cards and the deck holds ${size}. `
+      + `Drop to ${maxSeatsFor(rounds, opts)} seats or ${Math.floor(size / seats)} rounds.`
     : '';
   show(el('setupWarn'), bad);
   el('startMatch').disabled = bad;
@@ -230,6 +240,7 @@ el('removeBot').onclick = () => {
   renderBotList();
 };
 el('numRounds').oninput = validateSetup;
+el('seaCreatures').onchange = validateSetup;
 
 /* ---------- match wiring ---------- */
 
@@ -313,6 +324,7 @@ el('startMatch').onclick = () => {
     ],
     rounds,
     bonusOnlyIfHit: el('bonusOnlyIfHit').checked,
+    seaCreatures: el('seaCreatures').checked,
     paceMs: +el('botSpeed').value,
     seed: randomSeed()
   };
@@ -320,7 +332,8 @@ el('startMatch').onclick = () => {
     seed: config.seed,
     seatCount: config.seats.length,
     rounds: config.rounds,
-    bonusOnlyIfHit: config.bonusOnlyIfHit
+    bonusOnlyIfHit: config.bonusOnlyIfHit,
+    seaCreatures: config.seaCreatures
   }));
 };
 
@@ -435,16 +448,40 @@ function renderStatus(state) {
     : `${escapeHtml(config.seats[state.toAct].name)} is thinking… ${mine}`;
 }
 
+/* Which sea creature decided a trick, if any: the last one played wins. */
+function ruleCardOf(plays) {
+  for (let i = plays.length - 1; i >= 0; i--) {
+    const k = plays[i].card.k;
+    if (k === 'kraken' || k === 'whale' || k === 'shrimp') return k;
+  }
+  return null;
+}
+
+const VOID_MESSAGE = {
+  kraken: '🦑 The Kraken swallows the trick — nobody wins it',
+  whale: '🐋 The White Whale finds no numbers — nobody wins the trick',
+  shrimp: '🦐 The Tiny Shrimp finds no numbers — nobody wins the trick'
+};
+
 function renderToast(state) {
   const t = el('toast');
-  if (state.trick.length === 0 && state.lastTrick) {
-    const { winner, bonus } = state.lastTrick;
-    const who = config.seats[winner].isHuman
-      ? 'You take' : `${config.seats[winner].name} takes`;
-    t.textContent = `${who} the trick` + (bonus ? ` · +${bonus} bonus` : '');
-  } else {
-    t.textContent = '';
+  if (state.trick.length || !state.lastTrick) { t.textContent = ''; t.classList.remove('void'); return; }
+
+  const { winner, bonus, plays } = state.lastTrick;
+  if (winner === null) {
+    t.textContent = VOID_MESSAGE[ruleCardOf(plays)] || 'Nobody wins the trick';
+    t.classList.add('void');
+    return;
   }
+
+  t.classList.remove('void');
+  const who = config.seats[winner].isHuman
+    ? 'You take' : `${config.seats[winner].name} takes`;
+  let note = '';
+  const rule = ruleCardOf(plays);
+  if (rule === 'whale') note = ' · 🐋 highest number';
+  else if (rule === 'shrimp') note = ' · 🦐 lowest number';
+  t.textContent = `${who} the trick${note}` + (bonus ? ` · +${bonus} bonus` : '');
 }
 
 function renderScoreboard(state) {
@@ -537,6 +574,8 @@ function runMotion(plan, sourceRect) {
   motion.playCard({ node: card, sourceRect });
 
   if (plan.kind === 'play-then-sweep') {
+    /* Nothing to sweep toward when nobody won the trick. */
+    if (plan.winner === null || plan.winner === undefined) return;
     const winnerEl = seatNodes && seatNodes.get(plan.winner);
     if (!winnerEl) return;
     const winnerRect = winnerEl.getBoundingClientRect();
@@ -636,7 +675,8 @@ el('rematch').onclick = () => {
     seed: config.seed,
     seatCount: config.seats.length,
     rounds: config.rounds,
-    bonusOnlyIfHit: config.bonusOnlyIfHit
+    bonusOnlyIfHit: config.bonusOnlyIfHit,
+    seaCreatures: config.seaCreatures
   }));
 };
 

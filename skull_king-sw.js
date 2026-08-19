@@ -6,7 +6,7 @@
  *   - other GETs   -> stale-while-revalidate (instant from cache, refreshed online)
  * Bump CACHE to force installed clients to refresh after a deploy.
  */
-const CACHE = 'skull-king-v4';
+const CACHE = 'skull-king-v5';
 const ASSETS = [
   './',
   './index.html',

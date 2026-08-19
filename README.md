@@ -28,6 +28,7 @@ Two pages:
 
 - Full trick-taking play: deal, bid, then play the round out card by card
 - 2–6 seats (you plus 1–5 bots), each bot set to Easy, Medium, or Hard
+- Optional **sea creatures**: the Kraken, White Whale and Tiny Shrimp
 - Legal moves enforced in the UI — cards you may not play are dimmed
 - Tigress declared as Pirate or Escape when you play it
 - Capture bonuses, round summaries, scoreboard and score graph
@@ -48,6 +49,35 @@ Two pages:
   that a Mermaid always takes the Skull King — which also settles the three-way trick.
 - Bonuses to the trick winner: colour 14 +10, black 14 +20, Mermaid takes Skull
   King +40, Skull King takes each Pirate +30, Pirate takes each Mermaid +20.
+
+### Sea creatures (optional, off by default)
+
+Ticking **Sea creatures** in setup adds three cards, taking the deck to 73. None
+of them can win a trick itself; each changes how one resolves.
+
+| Card | Effect |
+|---|---|
+| 🦑 Kraken | The trick is **voided** — nobody wins it |
+| 🐋 White Whale | All specials lose their power; the **highest** number card wins |
+| 🦐 Tiny Shrimp | All specials lose their power; the **lowest** number card wins |
+
+The Kraken and White Whale are from the 2021 edition. The Tiny Shrimp is a house
+rule — the mirror of the Whale.
+
+Rulings this project settles explicitly, because editions differ:
+
+- After a voided trick, the player who *would* have won it leads next.
+- When two of the three land in the same trick, the one played **later** takes
+  effect.
+- Under the Whale and Shrimp, suit is ignored entirely — black loses its trump
+  privilege, and ties go to the card played first.
+- Under the Whale or Shrimp, a trick containing **no** number cards is also
+  voided: nothing left in it can win.
+- A voided trick pays no bonuses. Under the Whale or Shrimp no capture bonuses
+  are possible (specials are inert), but the 14s still pay whoever takes the trick.
+
+A voided trick means a round can award fewer tricks than it dealt, which makes
+zero bids safer and high bids riskier.
 
 ### How the bots work
 
@@ -96,7 +126,11 @@ builders are all covered. UI wiring is not — it is verified in a browser.
 | `styles/play.css` | Simulator-only styles (cards, table, seats) |
 | `js/scoring.js` | Round scoring — the single source of truth for both pages |
 | `js/scoreboard.js` | Shared scoreboard table and score graph |
-| `js/deck.js` | Card model, deck, lead-suit and legal-move rules |
+| `js/deck.js` | Card model, deck, lead-suit and legal-move rules, hand sorting |
+| `js/layout.js` | Pure geometry for the round table and the fanned hand |
+| `js/view/card-view.js` | Builds card elements |
+| `js/view/table-view.js` | Renders the felt, seats and played cards |
+| `js/view/motion.js` | Card movement, with reduced-motion handling |
 | `js/trick.js` | Trick winner and capture bonuses |
 | `js/engine.js` | Pure game reducer: `startMatch` / `applyAction` / `advanceRound` |
 | `js/bots.js` | Hand evaluation, bid choice, play policy, difficulty tiers |
@@ -110,8 +144,9 @@ builders are all covered. UI wiring is not — it is verified in a browser.
 | `skull_king-icon.svg` | App icon |
 | `docs/superpowers/specs/` | Design spec for the simulator |
 
-Everything under `js/` is free of DOM access, so the same modules run in the page,
-inside the Web Worker, and in Node tests.
+Everything under `js/` is free of DOM access **except `js/view/`**, so the engine,
+bots, search, scoring and geometry all run unchanged in the page, inside the Web
+Worker, and in Node tests. The view modules are thin glue over those.
 
 ## Deploy
 

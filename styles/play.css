@@ -48,15 +48,17 @@
   left: 0;
   right: 0;
   text-align: center;
-  letter-spacing: .09em;
+  letter-spacing: .06em;
   text-transform: uppercase;
   font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 /* Sizes. Dimensions live here so the builder stays free of magic numbers. */
 .size-hand { width: 62px; height: 88px; }
 .size-hand .rank { font-size: 30px; }
-.size-hand .emblem { font-size: 26px; margin-bottom: 8px; }
+.size-hand .emblem { font-size: 25px; margin-bottom: 6px; }
 .size-hand .corner { font-size: 11px; }
 .size-hand .wash { font-size: 52px; }
 .size-hand .spname { font-size: 8.5px; }
@@ -91,6 +93,15 @@
 .kind-tigress   { background: linear-gradient(155deg, #7a4a0d, #301c05); color: #ffeccc;
                   border-color: #ffb703; }
 .kind-escape    { background: linear-gradient(155deg, #2a3a49, #141d25); color: #c9dcea; }
+
+/* The three optional cards. None of them can win a trick; each changes how one
+ * resolves, so they read as their own family. */
+.kind-kraken    { background: linear-gradient(155deg, #3b1a63, #150829); color: #e6d6ff;
+                  border-color: #8b5cf6; }
+.kind-whale     { background: linear-gradient(155deg, #1e4d6b, #0a2233); color: #dcf1ff;
+                  border-color: #7dd3fc; }
+.kind-shrimp    { background: linear-gradient(155deg, #7a2f3a, #2e1015); color: #ffdfe3;
+                  border-color: #fb7185; }
 
 /* ---------- the fanned hand ---------- */
 
@@ -234,6 +245,8 @@
   min-height: 18px;
   margin-bottom: 6px;
 }
+/* A trick nobody won is news of a different kind. */
+.toast.void { color: #c77dff; font-weight: 600; }
 
 .bot-row {
   display: flex;

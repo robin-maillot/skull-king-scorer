@@ -18,14 +18,17 @@ import { chooseBid, choosePlay } from './bots.js';
 import { roundScore } from './scoring.js';
 
 /* Cards that could be in someone else's hand: the deck, less our own hand,
- * less everything already on the table. */
+ * less everything already on the table.
+ *
+ * The deck must match the one actually in play. Get this wrong and Hard bots
+ * imagine Krakens in a base game, or never expect one when it is in the deck. */
 export function unseenCards(view, hand) {
   const seen = new Set(hand.map((c) => c.id));
   for (const played of view.trick) seen.add(played.card.id);
   for (const trick of view.completedTricks) {
     for (const played of trick.plays) seen.add(played.card.id);
   }
-  return buildDeck().filter((c) => !seen.has(c.id));
+  return buildDeck({ seaCreatures: view.seaCreatures }).filter((c) => !seen.has(c.id));
 }
 
 /* Suits each seat has demonstrably run out of.
@@ -122,6 +125,7 @@ function rolloutState(view, hands, toAct) {
     round: view.round,
     rounds: view.rounds,
     bonusOnlyIfHit: view.bonusOnlyIfHit,
+    seaCreatures: view.seaCreatures,
     hands,
     bids: view.bids.map((b) => (b == null ? 0 : b)),
     tricksWon: view.tricksWon,

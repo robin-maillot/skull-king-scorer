@@ -15,8 +15,13 @@ const BONUS_PIRATE_TAKES_MERMAID = 20;
 /* Resolve one completed trick.
  *
  * plays: [{ seat, card, tigressAs? }] in the order they were played.
- * Returns { winner, winnerIndex, bonus } where `winner` is the seat and
- * `bonus` is the capture bonus owed to that seat.
+ * Returns { winner, winnerIndex, bonus }, where `winner` is the seat.
+ *
+ * A trick can also have NO winner, which the Kraken causes and which the Whale
+ * and Shrimp cause when no number cards were played. Then `winner` is null,
+ * `voided` is true, and `wouldHaveWon` names the seat that would have taken it
+ * had none of those three been played -- the engine uses that to decide who
+ * leads next.
  */
 export function resolveTrick(plays) {
   const entries = plays.map((p) => ({
@@ -25,12 +30,80 @@ export function resolveTrick(plays) {
     kind: effectiveKind(p.card, p.tigressAs)
   }));
 
+  const rule = ruleCardOf(entries);
+
+  if (rule) {
+    const winnerIndex = rule.kind === 'kraken' ? -1 : extremeNumberIndex(entries, rule.kind);
+    if (winnerIndex === -1) {
+      return {
+        winner: null,
+        winnerIndex: -1,
+        bonus: 0,
+        voided: true,
+        wouldHaveWon: baseWinnerSeat(entries)
+      };
+    }
+    return {
+      winner: entries[winnerIndex].seat,
+      winnerIndex,
+      /* Specials are inert, so only the 14s can pay out. */
+      bonus: fourteenBonus(entries)
+    };
+  }
+
   const winnerIndex = findWinnerIndex(entries);
   return {
     winner: entries[winnerIndex].seat,
     winnerIndex,
     bonus: captureBonus(entries, winnerIndex)
   };
+}
+
+/* The last-played Kraken, Whale, or Shrimp decides how the trick resolves.
+ * When more than one is present the later one takes effect. */
+function ruleCardOf(entries) {
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const kind = entries[i].kind;
+    if (kind === 'kraken' || kind === 'whale' || kind === 'shrimp') {
+      return { index: i, kind };
+    }
+  }
+  return null;
+}
+
+const withoutRuleCards = (entries) => entries.filter(
+  (e) => e.kind !== 'kraken' && e.kind !== 'whale' && e.kind !== 'shrimp');
+
+/* Who would have taken this trick under the ordinary rules. */
+function baseWinnerSeat(entries) {
+  const plain = withoutRuleCards(entries);
+  if (!plain.length) return entries[0].seat;
+  return plain[findWinnerIndex(plain)].seat;
+}
+
+/* Highest (whale) or lowest (shrimp) number card of any suit, ties to the card
+ * played first. -1 when the trick holds no number cards at all. */
+function extremeNumberIndex(entries, kind) {
+  let best = -1;
+  entries.forEach((e, i) => {
+    if (!isNumber(e.card)) return;
+    if (best === -1) { best = i; return; }
+    const beats = kind === 'whale'
+      ? e.card.rank > entries[best].card.rank
+      : e.card.rank < entries[best].card.rank;
+    if (beats) best = i;
+  });
+  return best;
+}
+
+function fourteenBonus(entries) {
+  let bonus = 0;
+  for (const e of entries) {
+    if (isNumber(e.card) && e.card.rank === 14) {
+      bonus += e.card.suit === 'black' ? BONUS_BLACK_14 : BONUS_COLOUR_14;
+    }
+  }
+  return bonus;
 }
 
 function findWinnerIndex(entries) {
@@ -64,14 +137,8 @@ function findWinnerIndex(entries) {
 }
 
 function captureBonus(entries, winnerIndex) {
-  let bonus = 0;
-
   /* Every 14 in the trick pays the winner, including one they played. */
-  for (const e of entries) {
-    if (isNumber(e.card) && e.card.rank === 14) {
-      bonus += e.card.suit === 'black' ? BONUS_BLACK_14 : BONUS_COLOUR_14;
-    }
-  }
+  let bonus = fourteenBonus(entries);
 
   const count = (kind) => entries.filter((e) => e.kind === kind).length;
   switch (entries[winnerIndex].kind) {

@@ -55,6 +55,8 @@ export function evaluateHand(hand, seatCount) {
         expected += 0.72 * Math.pow(0.85, piratesSeen++) * specialScale(seatCount);
         break;
       case 'escape': break;
+      /* None of these can take a trick, whatever else they do to one. */
+      case 'kraken': case 'whale': case 'shrimp': break;
       case 'num': {
         const p = c.suit === 'black'
           ? 0.95 * Math.pow(Math.max(0, (c.rank - 2) / 12), 1.3)
@@ -87,6 +89,11 @@ function strengthOf(card, tigressAs, leadSuit) {
     case 'skullking': return 70;
     case 'pirate': return 60;
     case 'mermaid': return 50;
+    /* None of these can win, so they rank as discards -- but above a plain
+     * escape, because throwing away a card that can wreck a trick costs more. */
+    case 'kraken': return 3;
+    case 'whale': return 2;
+    case 'shrimp': return 2;
     case 'escape': return 0;
   }
   /* A number card leading a trick sets the suit, so treat it as on-suit. */

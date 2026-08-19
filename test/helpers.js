@@ -12,6 +12,7 @@ export function viewFor({
 } = {}) {
   return {
     round, rounds: 10, phase: 'playing', seatCount, bonusOnlyIfHit,
+    seaCreatures: false,
     bids: bids || Array(seatCount).fill(0),
     bidsIn: Array(seatCount).fill(true),
     tricksWon: tricksWon || Array(seatCount).fill(0),
@@ -25,8 +26,10 @@ export function viewFor({
 /* Play a full match where every seat is driven by `decide`.
  * decide(view, hand, seat, state) -> action
  * Returns the finished state. Throws if any action is rejected. */
-export function runMatch({ seed, seatCount, rounds, bonusOnlyIfHit = true, decide }) {
-  let state = startMatch({ seed, seatCount, rounds, bonusOnlyIfHit });
+export function runMatch({
+  seed, seatCount, rounds, bonusOnlyIfHit = true, seaCreatures = false, decide
+}) {
+  let state = startMatch({ seed, seatCount, rounds, bonusOnlyIfHit, seaCreatures });
   let guard = 0;
   while (!state.done) {
     if (state.phase === 'roundEnd') { state = advanceRound(state); continue; }
