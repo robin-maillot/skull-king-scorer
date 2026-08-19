@@ -72,8 +72,7 @@
       </div>
     </div>
 
-    <div class="seats" id="seats"></div>
-    <div class="trick-area" id="trickArea"></div>
+    <div class="felt" id="felt"></div>
     <div class="toast" id="toast"></div>
     <div class="status-line" id="statusLine"></div>
 
@@ -136,17 +135,23 @@
 </div>
 
 <script type="module">
-import { cardLabel, isNumber, DECK_SIZE } from './js/deck.js';
+import { DECK_SIZE, sortHand, legalMoves } from './js/deck.js';
 import { randomSeed } from './js/rng.js';
 import {
-  startMatch, legalMovesFor, publicView, totalsOf, maxSeatsFor
+  startMatch, publicView, totalsOf, maxSeatsFor
 } from './js/engine.js';
 import { TIER_PARAMS, makeAgent } from './js/bots.js';
 import { createRunner, makeHumanAgent } from './js/runner.js';
 import { createSearchClient } from './js/search-client.js';
 import {
-  renderScoreTable, renderGraph, cumulativeSeries, escapeHtml, colorFor
+  renderScoreTable, renderGraph, cumulativeSeries, escapeHtml
 } from './js/scoreboard.js';
+import { fanTransforms, playedPosition } from './js/layout.js';
+import { cardNode } from './js/view/card-view.js';
+import {
+  renderSeats, renderPlayed, renderCentre, playedSlotFor
+} from './js/view/table-view.js';
+import { createMotion, durationFor } from './js/view/motion.js';
 
 const STORE_KEY = 'skullKingSim';
 const SCORER_KEY = 'skullKingGame';
@@ -209,6 +214,15 @@ el('addBot').onclick = () => {
   if (botConfigs.length >= 5) return;
   botConfigs.push({ name: BOT_NAMES[botConfigs.length] || 'Pirate', tier: 'medium' });
   renderBotList();
+
+/* The fan's step is computed from the available width, so re-lay it when that
+ * changes. Cheap, and it keeps a rotated phone tidy. */
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+  if (!lastState) return;
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (lastState) renderHand(lastState); }, 120);
+});
 };
 el('removeBot').onclick = () => {
   if (botConfigs.length <= 1) return;
@@ -226,6 +240,9 @@ let searchClient = null;
 let lastState = null;
 let pendingBid = 0;
 let tigressPending = null;   /* the Tigress card awaiting a declaration */
+let seatNodes = null;        /* seat index -> element, for measuring flights */
+let motion = null;
+let motionDuration = 0;
 
 function makeSearch() {
   if (searchClient) return searchClient;
@@ -264,6 +281,11 @@ function beginMatch(state) {
   /* The loop renders after actions, so the human agent has to announce its
    * own turn or the bid stepper and hand would never light up. */
   human = makeHumanAgent({ onWait: () => { if (lastState) render(lastState); } });
+
+  /* Motion speed follows the existing bot speed setting: Instant means no
+   * animation at all rather than a second control. */
+  motionDuration = durationFor(config.paceMs);
+  motion = createMotion({ durationMs: motionDuration });
   runner = createRunner({
     agents: buildAgents(),
     paceMs: config.paceMs,
@@ -274,6 +296,7 @@ function beginMatch(state) {
     onError: (e) => console.warn('[skull king]', e.message)
   });
 
+  if (motion) motion.clear();
   show(el('setup'), false);
   show(el('table'), true);
   show(el('scoreboardCard'), true);
@@ -303,78 +326,52 @@ el('startMatch').onclick = () => {
 
 /* ---------- rendering ---------- */
 
-function cardNode(card, extraClass) {
-  const node = document.createElement('div');
-  const suit = isNumber(card) ? `suit-${card.suit}` : `kind-${card.k}`;
-  node.className = `card-face ${suit} ${extraClass || ''}`.trim();
-  if (isNumber(card)) {
-    node.innerHTML = `<span>${card.rank}</span><span class="pip">${card.suit === 'black' ? 'TRUMP' : card.suit.toUpperCase()}</span>`;
-  } else {
-    node.innerHTML = `<span class="special-name">${escapeHtml(cardLabel(card))}</span>`;
-  }
-  return node;
+const FAN = { cardWidth: 62, baseStep: 44, maxSpread: 8 };
+const NARROW_FAN = { cardWidth: 54, baseStep: 38, maxSpread: 8 };
+
+/* Widest fan the hand area can hold, and the card size that goes with it. */
+function fanOptions() {
+  const narrow = window.matchMedia('(max-width: 520px)').matches;
+  const base = narrow ? NARROW_FAN : FAN;
+  const available = el('hand').clientWidth || 340;
+  return { ...base, maxWidth: Math.max(base.cardWidth + 20, available - 8) };
 }
 
-function renderSeats(state) {
-  const view = publicView(state);
-  el('seats').innerHTML = '';
-  config.seats.forEach((seat, i) => {
-    const box = document.createElement('div');
-    box.className = 'seat'
-      + (state.toAct === i ? ' to-act' : '')
-      + (seat.isHuman ? ' is-you' : '');
-    box.style.borderLeftColor = colorFor(i);
+/* Your hand, fanned and sorted. Sorting is a display concern only -- the engine
+ * keeps its own hands in dealt order. */
+function renderHand(state) {
+  const handEl = el('hand');
+  handEl.innerHTML = '';
 
-    const bidText = view.bids[i] === null
-      ? (view.bidsIn[i] ? 'bid in' : 'bidding…')
-      : `bid <span class="seat-bid">${view.bids[i]}</span>`;
-
-    box.innerHTML =
-      `<span class="seat-name">${escapeHtml(seat.name)}</span>`
-      + `<span class="seat-line">${bidText} · won ${state.tricksWon[i]}</span>`
-      + (seat.isHuman ? '' : `<span class="seat-tier">${TIER_PARAMS[seat.tier].label}</span>`);
-    el('seats').appendChild(box);
-  });
-}
-
-function renderTrick(state) {
-  const area = el('trickArea');
-  area.innerHTML = '';
-  const trick = state.trick.length ? state.trick : (state.lastTrick ? state.lastTrick.plays : []);
-  const isPast = state.trick.length === 0 && state.lastTrick;
-
-  if (!trick.length) {
-    area.innerHTML = '<div class="trick-empty">No cards on the table yet.</div>';
+  const cards = sortHand(state.hands[0] || []);
+  if (!cards.length) {
+    handEl.innerHTML = '<div class="hand-empty">Your hand is empty.</div>';
     return;
   }
-  for (const played of trick) {
-    const slot = document.createElement('div');
-    slot.className = 'trick-slot'
-      + (isPast && state.lastTrick.winner === played.seat ? ' winning' : '');
-    const who = document.createElement('div');
-    who.className = 'who';
-    who.textContent = config.seats[played.seat].name
-      + (played.tigressAs ? ` (as ${played.tigressAs})` : '');
-    slot.appendChild(who);
-    slot.appendChild(cardNode(played.card));
-    area.appendChild(slot);
-  }
-}
 
-function renderHand(state) {
-  const hand = el('hand');
-  hand.innerHTML = '';
-  const myHand = state.hands[0] || [];
   const myTurn = state.phase === 'playing' && state.toAct === 0 && human.pending();
-  const legal = myTurn ? new Set(legalMovesFor(state, 0).map((c) => c.id)) : null;
+  const legal = myTurn
+    ? new Set(legalMoves(state.hands[0], state.trick).map((c) => c.id))
+    : null;
+  const transforms = fanTransforms(cards.length, fanOptions());
 
-  for (const card of myHand) {
+  cards.forEach((card, i) => {
     const playable = myTurn && legal.has(card.id);
-    const node = cardNode(card,
-      myTurn ? (playable ? 'playable' : 'illegal') : '');
-    if (tigressPending && card.id === tigressPending.id) node.classList.add('chosen');
+    const slot = document.createElement('div');
+    slot.className = 'hand-slot'
+      + (myTurn ? (playable ? ' playable' : ' illegal') : '')
+      + (tigressPending && card.id === tigressPending.id ? ' chosen' : '');
+    const t = transforms[i];
+    slot.style.setProperty('--x', `${t.x}px`);
+    slot.style.setProperty('--y', `${t.y}px`);
+    slot.style.setProperty('--rot', `${t.rot}deg`);
+    slot.style.zIndex = String(i);
+    slot.dataset.cardId = card.id;
+    slot.appendChild(cardNode(card, { size: 'hand' }));
+
     if (playable) {
-      node.onclick = () => {
+      slot.tabIndex = 0;
+      const choose = () => {
         if (card.k === 'tigress') {
           tigressPending = card;
           show(el('tigressPanel'), true);
@@ -383,9 +380,37 @@ function renderHand(state) {
         }
         submitPlay(card.id);
       };
+      slot.onclick = choose;
+      slot.onkeydown = (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(); }
+      };
     }
-    hand.appendChild(node);
-  }
+    handEl.appendChild(slot);
+  });
+}
+
+/* The felt: seats around the outside, played cards in front of their own seat. */
+function renderFelt(state) {
+  const felt = el('felt');
+  const tierLabels = Object.fromEntries(
+    Object.entries(TIER_PARAMS).map(([k, v]) => [k, v.label]));
+
+  seatNodes = renderSeats(felt, { seats: config.seats, view: publicView(state), tierLabels });
+
+  const showingPast = state.trick.length === 0 && state.lastTrick;
+  const plays = state.trick.length ? state.trick
+    : (state.lastTrick ? state.lastTrick.plays : []);
+  renderPlayed(felt, {
+    plays,
+    seatCount: config.seats.length,
+    winner: showingPast ? state.lastTrick.winner : null,
+    seats: config.seats
+  });
+
+  const trickNo = state.completedTricks.length + (state.trick.length ? 1 : 0);
+  renderCentre(felt, state.phase === 'bidding'
+    ? 'bidding'
+    : `trick ${Math.max(1, trickNo)} of ${state.round}`);
 }
 
 function renderStatus(state) {
@@ -432,8 +457,38 @@ function renderScoreboard(state) {
   });
 }
 
+/* What changed since the last render, so motion knows what to animate.
+ * Compared before the DOM is rebuilt, because the flying card needs to measure
+ * the element the card is leaving. */
+function motionPlan(state) {
+  const prev = lastState;
+  if (!prev || prev.round !== state.round) return null;
+
+  /* A card was added to the trick in progress. */
+  if (state.trick.length > prev.trick.length) {
+    const played = state.trick[state.trick.length - 1];
+    const sourceEl = played.seat === 0
+      ? el('hand').querySelector(`.hand-slot[data-card-id="${played.card.id}"]`)
+      : (seatNodes && seatNodes.get(played.seat));
+    return { kind: 'play', played, sourceEl };
+  }
+
+  /* The trick completed: it is cleared from state.trick and lands in lastTrick. */
+  if (state.trick.length === 0 && prev.trick.length > 0 && state.lastTrick) {
+    const played = state.lastTrick.plays[state.lastTrick.plays.length - 1];
+    const sourceEl = played.seat === 0
+      ? el('hand').querySelector(`.hand-slot[data-card-id="${played.card.id}"]`)
+      : (seatNodes && seatNodes.get(played.seat));
+    return { kind: 'play-then-sweep', played, sourceEl, winner: state.lastTrick.winner };
+  }
+
+  return null;
+}
+
 function render(state) {
+  const plan = motionPlan(state);
   lastState = state;
+
   el('roundNum').textContent = state.round;
   el('roundOf').textContent = `of ${state.rounds}`;
   el('cardsInfo').textContent =
@@ -446,12 +501,17 @@ function render(state) {
   el('bidTally').className = 'bid-tally' + (!allBid ? ' hidden' :
     bidTotal > state.round ? ' over' : bidTotal < state.round ? ' under' : '');
 
-  renderSeats(state);
-  renderTrick(state);
+  /* Measure the source before the DOM is rebuilt under us. */
+  const sourceRect = plan && plan.sourceEl
+    ? plan.sourceEl.getBoundingClientRect() : null;
+
+  renderFelt(state);
   renderToast(state);
   renderStatus(state);
   renderHand(state);
   renderScoreboard(state);
+
+  if (plan && sourceRect) runMotion(plan, sourceRect);
 
   const myBidTurn = state.phase === 'bidding' && state.toAct === 0 && human.pending();
   show(el('bidPanel'), myBidTurn);
@@ -462,6 +522,30 @@ function render(state) {
   if (state.phase !== 'playing' || state.toAct !== 0) {
     tigressPending = null;
     show(el('tigressPanel'), false);
+  }
+}
+
+/* Slide the played card in, then sweep the trick if it just completed. Never
+ * awaited: the game loop does not wait for animation. */
+function runMotion(plan, sourceRect) {
+  if (!motion) return;
+  const felt = el('felt');
+  const slot = playedSlotFor(felt, plan.played.seat);
+  const card = slot && slot.querySelector('.card-face');
+  if (!card) return;
+
+  motion.playCard({ node: card, sourceRect });
+
+  if (plan.kind === 'play-then-sweep') {
+    const winnerEl = seatNodes && seatNodes.get(plan.winner);
+    if (!winnerEl) return;
+    const winnerRect = winnerEl.getBoundingClientRect();
+    const nodes = [...felt.querySelectorAll('.played .card-face')];
+    const forState = lastState;
+    setTimeout(() => {
+      /* Only sweep if this trick is still the one on screen. */
+      if (lastState === forState) motion.sweepTrick({ nodes, winnerRect });
+    }, motionDuration + 140);
   }
 }
 
@@ -539,7 +623,7 @@ function finishMatch(state) {
   el('statusLine').innerHTML = `☠️ ${escapeHtml(winners.join(' & '))} take${winners.length > 1 ? '' : 's'} the booty!`;
   show(el('table'), true);
   show(el('hand'), false);
-  show(el('trickArea'), false);
+  show(el('felt'), false);
   show(el('bidPanel'), false);
   openGraph();
 }
@@ -547,7 +631,7 @@ function finishMatch(state) {
 el('rematch').onclick = () => {
   for (const id of ['rematch', 'newMatch', 'sendToScorer']) show(el(id), false);
   show(el('hand'), true);
-  show(el('trickArea'), true);
+  show(el('felt'), true);
   beginMatch(startMatch({
     seed: config.seed,
     seatCount: config.seats.length,

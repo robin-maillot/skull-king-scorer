@@ -1,107 +1,230 @@
-/* Simulator-only styles. The shared look lives in theme.css. */
+/* Simulator-only styles: cards, the fanned hand, and the round table.
+ * The shared look lives in theme.css. */
 
-/* ---------- cards ---------- */
+/* ---------- card faces ---------- */
 
 .card-face {
-  width: 58px;
-  height: 82px;
-  border-radius: 9px;
-  border: 2px solid;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  font-weight: 800;
-  font-size: 22px;
-  line-height: 1;
-  background: var(--surface2);
-  border-color: var(--line);
-  color: var(--ink);
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .10);
   flex: 0 0 auto;
-  transition: transform .12s ease, box-shadow .12s ease, opacity .12s ease;
   user-select: none;
+  -webkit-user-select: none;
 }
-.card-face .pip { font-size: 10px; font-weight: 700; letter-spacing: .06em; opacity: .8; }
-.card-face .special-name {
-  font-size: 11px;
+/* Inner hairline: gives the card an edge without a second element. */
+.card-face::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  pointer-events: none;
+}
+
+.card-face .rank,
+.card-face .emblem {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, .6);
+}
+.card-face .corner { position: absolute; top: 3px; left: 5px; opacity: .9; }
+.card-face .wash {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: .13;
+  pointer-events: none;
+}
+.card-face .spname {
+  position: absolute;
+  bottom: 5px;
+  left: 0;
+  right: 0;
   text-align: center;
-  padding: 0 3px;
-  letter-spacing: .02em;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  font-weight: 800;
 }
 
-.suit-green  { background: #10402f; border-color: #3fcf8e; color: #ccffe8; }
-.suit-yellow { background: #4a3a0d; border-color: #f5c542; color: #fff3cd; }
-.suit-purple { background: #38204f; border-color: #c77dff; color: #f0dcff; }
-.suit-black  { background: #14181d; border-color: #8fb4d0; color: #eaf4ff; }
+/* Sizes. Dimensions live here so the builder stays free of magic numbers. */
+.size-hand { width: 62px; height: 88px; }
+.size-hand .rank { font-size: 30px; }
+.size-hand .emblem { font-size: 26px; margin-bottom: 8px; }
+.size-hand .corner { font-size: 11px; }
+.size-hand .wash { font-size: 52px; }
+.size-hand .spname { font-size: 8.5px; }
 
-.kind-skullking { background: #4a1119; border-color: #e8553b; color: #ffe0da; }
-.kind-pirate    { background: #3a2410; border-color: #ff9f1c; color: #ffe6c7; }
-.kind-mermaid   { background: #0e3b45; border-color: #2ec4b6; color: #d3fbf6; }
-.kind-tigress   { background: #4a2a10; border-color: #ffb703; color: #ffeccc; }
-.kind-escape    { background: #1c2b38; border-color: #5c7d99; color: #c6d8e6; }
+.size-felt { width: 48px; height: 68px; border-radius: 8px; }
+.size-felt .rank { font-size: 23px; }
+.size-felt .emblem { font-size: 20px; margin-bottom: 7px; }
+.size-felt .corner { font-size: 9px; top: 2px; left: 4px; }
+.size-felt .wash { font-size: 40px; }
+.size-felt .spname { font-size: 7px; bottom: 3px; letter-spacing: .05em; }
+.size-felt::after { inset: 2px; border-radius: 6px; }
 
-/* ---------- your hand ---------- */
+.size-mini { width: 34px; height: 48px; border-radius: 6px; }
+.size-mini .rank { font-size: 16px; }
+.size-mini .emblem { font-size: 14px; }
+.size-mini .corner, .size-mini .spname { display: none; }
+.size-mini .wash { font-size: 28px; }
+
+/* Suits and specials. */
+.suit-green  { background: linear-gradient(155deg, #155e42, #0a2c20); color: #d6ffec; }
+.suit-yellow { background: linear-gradient(155deg, #7a5c10, #3a2b06); color: #fff2c9; }
+.suit-purple { background: linear-gradient(155deg, #4d2a73, #22123a); color: #f1dcff; }
+.suit-black  { background: linear-gradient(155deg, #2b3138, #0d1013); color: #f3e7c4;
+               border-color: var(--gold-dim); }
+
+.kind-skullking { background: linear-gradient(155deg, #6d1622, #2a0810); color: #ffe2d8;
+                  border-color: var(--red); }
+.kind-pirate    { background: linear-gradient(155deg, #6b3a10, #2b1607); color: #ffe7c9;
+                  border-color: #ff9f1c; }
+.kind-mermaid   { background: linear-gradient(155deg, #0e5b66, #052b31); color: #d6fbf7;
+                  border-color: #2ec4b6; }
+.kind-tigress   { background: linear-gradient(155deg, #7a4a0d, #301c05); color: #ffeccc;
+                  border-color: #ffb703; }
+.kind-escape    { background: linear-gradient(155deg, #2a3a49, #141d25); color: #c9dcea; }
+
+/* ---------- the fanned hand ---------- */
 
 .hand {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  justify-content: center;
-  padding: 4px 0;
+  position: relative;
+  height: 118px;
+  margin-top: 6px;
 }
-.hand .card-face.playable { cursor: pointer; }
-.hand .card-face.playable:hover { transform: translateY(-6px); box-shadow: 0 8px 18px rgba(0,0,0,.5); }
-.hand .card-face.illegal { opacity: .28; filter: grayscale(.6); cursor: not-allowed; }
-.hand .card-face.chosen { transform: translateY(-6px); box-shadow: 0 0 0 2px var(--gold); }
-
-/* ---------- the table ---------- */
-
-.seats {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
+.hand-slot {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  margin-left: -31px;                 /* half of .size-hand width */
+  transform: translateX(var(--x)) translateY(var(--y)) rotate(var(--rot));
+  transform-origin: 50% 150%;
+  transition: transform .16s ease, filter .16s ease;
 }
+.hand-slot.playable { cursor: pointer; }
+.hand-slot.playable:hover,
+.hand-slot.playable:focus-visible {
+  transform: translateX(var(--x)) translateY(calc(var(--y) - 18px)) rotate(var(--rot)) scale(1.05);
+  z-index: 50;
+  outline: none;
+}
+.hand-slot.playable:hover .card-face,
+.hand-slot.playable:focus-visible .card-face {
+  box-shadow: 0 10px 22px rgba(0, 0, 0, .6);
+}
+.hand-slot.illegal { filter: grayscale(.7) brightness(.5); cursor: not-allowed; }
+.hand-slot.chosen {
+  transform: translateX(var(--x)) translateY(calc(var(--y) - 18px)) rotate(var(--rot));
+  z-index: 60;
+}
+.hand-slot.chosen .card-face { box-shadow: 0 0 0 2px var(--gold), 0 10px 22px rgba(0, 0, 0, .6); }
+.hand-empty { text-align: center; color: var(--muted); font-size: 13px; padding-top: 40px; }
+
+/* ---------- the round felt ---------- */
+
+.felt {
+  position: relative;
+  height: 360px;
+  margin-bottom: 12px;
+  border-radius: 46% / 34%;
+  background: radial-gradient(ellipse at 50% 45%, #1b5340 0%, #123a2d 60%, #0d2a21 100%);
+  border: 2px solid rgba(245, 197, 66, .22);
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, .5);
+}
+
 .seat {
-  flex: 1 1 130px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 8px 10px;
-  background: rgba(0,0,0,.18);
-  border-left: 4px solid var(--line);
+  position: absolute;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  width: 92px;
+  padding: 3px 3px;
+  border-radius: 9px;
+  border-bottom: 2px solid var(--seat-colour, var(--line));
+  background: rgba(6, 20, 16, .55);
 }
-.seat.to-act { background: rgba(245,197,66,.10); border-color: var(--gold-dim); }
+.seat.to-act {
+  background: rgba(245, 197, 66, .16);
+  box-shadow: 0 0 0 1px rgba(245, 197, 66, .5);
+  animation: seat-thinking 1.4s ease-in-out infinite;
+}
+.seat.to-act.is-you { animation: none; }
 .seat.is-you .seat-name::after { content: ' (you)'; font-weight: 400; opacity: .6; }
-.seat-name { font-weight: 700; font-size: 14px; display: block; }
-.seat-line { font-size: 12px; color: var(--muted); margin-top: 3px; }
-.seat-tier { display: block; margin-top: 2px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; opacity: .55; }
-.seat-bid { color: var(--gold); font-weight: 700; }
-
-.trick-area {
-  min-height: 132px;
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 12px;
-  border: 1px dashed var(--line);
-  border-radius: 14px;
-  margin-bottom: 14px;
-  background: rgba(0,0,0,.14);
+.seat-name {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.trick-slot { text-align: center; }
-.trick-slot .who { font-size: 11px; color: var(--muted); margin-bottom: 5px; }
-.trick-slot.winning .card-face { box-shadow: 0 0 0 2px var(--gold), 0 6px 16px rgba(0,0,0,.5); }
-.trick-empty { color: var(--muted); font-size: 13px; align-self: center; }
+.seat-line {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 1px;
+  white-space: nowrap;
+}
+.seat-line b { color: var(--gold); }
+.seat-tier {
+  display: block;
+  font-size: 8.5px;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  opacity: .5;
+}
+
+@keyframes seat-thinking {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(245, 197, 66, .45); }
+  50%      { box-shadow: 0 0 0 3px rgba(245, 197, 66, .18); }
+}
+
+.played {
+  position: absolute;
+  transform: translate(-50%, -50%) rotate(var(--tilt, 0deg));
+}
+.played.winning .card-face {
+  box-shadow: 0 0 0 2px var(--gold), 0 8px 20px rgba(0, 0, 0, .6);
+}
+.played .as-note {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: -14px;
+  font-size: 9px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.felt-centre {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 10px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, .28);
+  pointer-events: none;
+}
+
+/* Cards animate in place rather than as detached clones, so all this needs is
+ * a hint to the compositor. */
+.played .card-face { will-change: transform, opacity; }
+
+/* ---------- status, setup, summary ---------- */
 
 .status-line {
   text-align: center;
   font-size: 14px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
   min-height: 20px;
-  color: var(--ink);
 }
 .status-line .need { color: var(--gold); font-weight: 700; }
 .toast {
@@ -109,10 +232,8 @@
   font-size: 13px;
   color: var(--green);
   min-height: 18px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
-
-/* ---------- setup ---------- */
 
 .bot-row {
   display: flex;
@@ -125,8 +246,6 @@
 .bot-row select { width: auto; }
 .setup-note { font-size: 12px; color: var(--muted); margin-top: 8px; }
 .setup-warn { font-size: 13px; color: var(--red); margin-top: 8px; }
-
-/* ---------- round summary ---------- */
 
 .summary-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .summary-table th, .summary-table td {
@@ -145,8 +264,27 @@
   margin-bottom: 10px;
 }
 
+/* ---------- narrow screens ---------- */
+
 @media (max-width: 520px) {
-  .card-face { width: 48px; height: 70px; font-size: 19px; }
-  .card-face .special-name { font-size: 9px; }
-  .seat { flex: 1 1 100px; }
+  .felt { height: 400px; border-radius: 44% / 33%; }
+  .seat { width: 84px; }
+  .seat-name { font-size: 11px; }
+  .size-hand { width: 54px; height: 78px; }
+  .size-hand .rank { font-size: 26px; }
+  .size-hand .wash { font-size: 44px; }
+  .hand-slot { margin-left: -27px; }
+  .hand { height: 108px; }
+  .size-felt { width: 40px; height: 56px; }
+  .size-felt .rank { font-size: 19px; }
+  .size-felt .emblem { font-size: 18px; }
+  .size-felt .wash { font-size: 32px; }
+  .size-felt .spname { font-size: 6.5px; }
+}
+
+/* Respect a preference for less movement: motion.js skips its animations, and
+ * the ambient ones are switched off here. */
+@media (prefers-reduced-motion: reduce) {
+  .seat.to-act { animation: none; }
+  .hand-slot { transition: none; }
 }

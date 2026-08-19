@@ -114,15 +114,25 @@ likely to fail.
 
 `js/view/motion.js`.
 
-**Flying card.** Each update is diffed against the previous state to find the newly
-played card. The source rect is measured from the live DOM — the card in your fanned
-hand, or the acting bot's seat — and the destination is the played slot on the felt.
-A fixed-position clone animates between them with the Web Animations API, and the
-real card is revealed when it finishes. One code path for you and for bots; only the
-source rect differs.
+**Card arriving on the table.** Each update is diffed against the previous state to
+find the newly played card. The source rect is measured from the live DOM — the card
+in your fanned hand, or the acting bot's seat — and the card element that has already
+been rendered into its landing slot is then animated *from* that source rect to its
+real position (a FLIP, via `flipDelta` in `js/layout.js`). One code path for you and
+for bots; only the source rect differs.
 
-**Trick sweep.** On completion the played cards gather and slide to the winning
-seat, then clear. This makes the winner legible without reading the toast.
+> **Amended during implementation.** This originally specified a fixed-position
+> *clone* flying between the two rects, with the destination hidden until the clone
+> landed. That broke in practice: every render rebuilds the played-card elements, so
+> a render during a flight produced a fresh, visible destination card while the clone
+> was still travelling — the card appeared twice. Animating the real element removes
+> the bookkeeping entirely, and if a render replaces the node its animation goes with
+> it. There is no motion layer.
+
+**Trick sweep.** On completion the played cards slide to the winning seat and fade,
+which makes the winner legible without reading the toast. They are left faded where
+they land: the next render rebuilds the table anyway, and until then "taken away" is
+the right thing to show.
 
 **Thinking pulse.** A soft pulse on the acting seat while a bot decides.
 

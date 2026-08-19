@@ -81,3 +81,35 @@ const SPECIAL_LABELS = {
 export function cardLabel(c) {
   return isNumber(c) ? String(c.rank) : SPECIAL_LABELS[c.k];
 }
+
+/* ---------- hand sorting ---------- */
+
+/* Display order bands, weakest to strongest: escapes, the three colour suits,
+ * black trump, then the specials. Winners collect on the right and junk on the
+ * left, with same-suit runs together -- which is what you need when working out
+ * whether you can follow suit. */
+const COLOUR_ORDER = { green: 0, yellow: 1, purple: 2 };
+const SPECIAL_ORDER = { tigress: 0, mermaid: 1, pirate: 2, skullking: 3 };
+
+function bandOf(c) {
+  if (c.k === 'escape') return 0;
+  if (isNumber(c)) return c.suit === 'black' ? 4 : 1 + COLOUR_ORDER[c.suit];
+  return 5;
+}
+
+function withinBand(a, b) {
+  if (isNumber(a) && isNumber(b)) return a.rank - b.rank;
+  if (isSpecial(a) && isSpecial(b)) {
+    return (SPECIAL_ORDER[a.k] || 0) - (SPECIAL_ORDER[b.k] || 0);
+  }
+  return 0;
+}
+
+/* Sort a hand for display. Returns a new array; the input is untouched.
+ *
+ * This is a view concern only. Engine hands stay in dealt order, because
+ * legalMoves(...)[0] is the runner's illegal-action fallback and part of what
+ * makes a seeded match replay identically. */
+export function sortHand(hand) {
+  return hand.slice().sort((a, b) => bandOf(a) - bandOf(b) || withinBand(a, b));
+}
