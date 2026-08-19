@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { roundScore } from '../js/scoring.js';
+
+test('zero bid hit scores ten times the round number', () => {
+  assert.equal(roundScore(1, 0, 0, 0, true), 10);
+  assert.equal(roundScore(3, 0, 0, 0, true), 30);
+  assert.equal(roundScore(10, 0, 0, 0, true), 100);
+});
+
+test('zero bid missed loses ten times the round number', () => {
+  assert.equal(roundScore(3, 0, 1, 0, true), -30);
+  assert.equal(roundScore(10, 0, 4, 0, true), -100);
+});
+
+test('positive bid hit scores twenty per trick bid', () => {
+  assert.equal(roundScore(5, 3, 3, 0, true), 60);
+  assert.equal(roundScore(9, 1, 1, 0, true), 20);
+});
+
+test('positive bid missed loses ten per trick off, in either direction', () => {
+  assert.equal(roundScore(5, 3, 1, 0, true), -20);
+  assert.equal(roundScore(5, 3, 5, 0, true), -20);
+  assert.equal(roundScore(5, 3, 0, 0, true), -30);
+});
+
+test('bonus is added to a hit bid', () => {
+  assert.equal(roundScore(5, 2, 2, 30, true), 70);
+  assert.equal(roundScore(4, 0, 0, 20, true), 60);
+});
+
+test('bonusOnlyIfHit drops the bonus on a missed bid', () => {
+  assert.equal(roundScore(5, 2, 1, 30, true), -10);
+  assert.equal(roundScore(4, 0, 2, 20, true), -40);
+});
+
+test('bonus survives a missed bid when bonusOnlyIfHit is off', () => {
+  assert.equal(roundScore(5, 2, 1, 30, false), 20);
+  assert.equal(roundScore(4, 0, 2, 20, false), -20);
+});
+
+test('missing or non-numeric inputs are treated as zero', () => {
+  assert.equal(roundScore(2, undefined, undefined, undefined, true), 20);
+  assert.equal(roundScore(2, '', '', '', true), 20);
+  assert.equal(roundScore(3, '2', '2', '10', true), 50);
+});
