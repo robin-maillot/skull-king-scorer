@@ -18,10 +18,14 @@ Two pages:
 
 - Per-round bid / tricks-won / bonus entry with live score preview
 - Bids default to 0 and lock in when you tap **Save & Next**
-- Bonus picker (presets 0–50 or a custom amount)
+- Bonus picker (presets 0–50, a +/− toggle for penalties, or a custom amount)
 - Optional "bonus only if bid is hit" scoring rule
-- Rotating round-starter highlight and a per-round bid tally
-- Scoreboard + cumulative score graph, with a hover crosshair and per-round tooltip
+- Optional **pirate powers** (2021 edition): a per-player wager field for Rascal
+  the Rogue, plus a table reference for all five pirate abilities. The wager is
+  a bet on a trick, not a capture bonus, so it scores whether or not the bid was
+  hit — which is why it is its own field
+- Scoreboard with totals under the player names and the latest round first;
+  rounds nobody has played yet are not shown
 - Mobile-first, touch-friendly layout
 
 ## Simulator features
