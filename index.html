@@ -165,10 +165,12 @@ import {
 
   // ---------- scoring ----------
   // roundScore lives in js/scoring.js, shared with the simulator. This wrapper
-  // supplies the bonus rule from state and Rascal's wager from the cell, so
-  // every caller in this page scores a cell the same way.
+  // supplies the bonus rule from state and, when pirate powers is on, Rascal's
+  // wager from the cell -- so every caller in this page scores a cell the same
+  // way, and toggling pirate powers off always matches the (now hidden) wager
+  // field back to a no-op instead of scoring a value nothing on screen shows.
   function cellScore(roundNumber, cell) {
-    return score(roundNumber, cell.bid, cell.won, cell.bonus, state.bonusOnlyIfHit, cell.wager);
+    return score(roundNumber, cell.bid, cell.won, cell.bonus, state.bonusOnlyIfHit, state.piratePowers ? cell.wager : 0);
   }
 
   function totals() {
@@ -190,6 +192,13 @@ import {
    "showGraph","graphModal","closeGraph","chartWrap","chartLegend",
    "bonusModal","closeBonus","bonusFor","bonusGrid","bonusCustom","bonusCustomSave","bonusPlus","bonusMinus"]
    .forEach(function (id) { els[id] = document.getElementById(id); });
+
+  // Shows/hides the pirate rules blurb wherever the tick can be seen -- the
+  // setup screen's checkbox, and every path that restores its checked state.
+  function syncPirateRules() {
+    els.pirateRules.classList.toggle("hidden", !els.piratePowers.checked);
+  }
+  els.piratePowers.addEventListener("change", syncPirateRules);
 
   function renderPlayers() {
     els.playersList.innerHTML = "";
@@ -250,7 +259,7 @@ import {
     els.setup.classList.add("hidden");
     els.game.classList.remove("hidden");
     els.scoreboardCard.classList.remove("hidden");
-    els.pirateRules.classList.toggle("hidden", !state.piratePowers);
+    syncPirateRules();
     renderRound();
     renderScoreboard();
   }
@@ -565,6 +574,7 @@ import {
     els.numRounds.value = state.numRounds;
     els.bonusOnlyIfHit.checked = !!state.bonusOnlyIfHit;
     els.piratePowers.checked = !!state.piratePowers;
+    syncPirateRules();
     renderPlayers();
   };
   els.editSetup.onclick = function () {
@@ -578,6 +588,7 @@ import {
   els.numRounds.value = state.numRounds;
   els.bonusOnlyIfHit.checked = !!state.bonusOnlyIfHit;
   els.piratePowers.checked = !!state.piratePowers;
+  syncPirateRules();
   renderPlayers();
   if (state.started && state.rounds.length) {
     showGame();

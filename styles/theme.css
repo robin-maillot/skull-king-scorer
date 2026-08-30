@@ -309,7 +309,7 @@
     th.player-col, td.player-col { padding-left: 2px; padding-right: 8px; }
     .totals-row td { padding-bottom: 12px; }
 
-    /* Round entry: keep bid / won / bonus on a single row with compact steppers */
+    /* Round entry: bid / won / bonus share a row where they fit, but the wager row always gets its own line below -- it's too wide to squeeze in beside them */
     .entry-player { padding: 12px; }
     .entry-player .name { margin-bottom: 8px; }
     .entry-fields { gap: 10px; flex-wrap: wrap; align-items: flex-end; }
