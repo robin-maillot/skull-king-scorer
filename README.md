@@ -19,7 +19,9 @@ Two pages:
 - Per-round bid / tricks-won / bonus entry with live score preview
 - Bids default to 0 and lock in when you tap **Save & Next**
 - Bonus picker (presets 0–50, a +/− toggle for penalties, or a custom amount)
-- Optional "bonus only if bid is hit" scoring rule
+- Optional "bonus only if bid is hit" scoring rule — it forfeits an *earned*
+  bonus on a missed bid, but never cancels a penalty, which stands whatever the
+  bid did (the same reasoning that makes the wager its own field)
 - Optional **pirate powers** (2021 edition): a per-player wager field for Rascal
   the Rogue, plus a table reference for all five pirate abilities. The wager is
   a bet on a trick, not a capture bonus, so it scores whether or not the bid was

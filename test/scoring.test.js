@@ -62,3 +62,13 @@ test('a wager is treated as zero when absent or non-numeric', () => {
   assert.equal(roundScore(7, 0, 3, 10, false), roundScore(7, 0, 3, 10, false, undefined));
   assert.equal(roundScore(3, 1, 1, 0, true, ''), 20);
 });
+
+test('bonusOnlyIfHit forgives a lost bonus but never a penalty', () => {
+  // A missed bid forfeits points you earned...
+  assert.equal(roundScore(5, 2, 1, 30, true), -10);
+  // ...but a penalty is owed whatever the bid did, the same way a wager is.
+  assert.equal(roundScore(5, 2, 1, -30, true), -40);
+  assert.equal(roundScore(4, 0, 2, -20, true), -60);
+  // With the rule off, both signs land as they always did.
+  assert.equal(roundScore(5, 2, 1, -30, false), -40);
+});
