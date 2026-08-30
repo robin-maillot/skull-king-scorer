@@ -184,6 +184,13 @@
   /* Bonus picker modal */
   .bonus-modal { max-width: 380px; }
   .bonus-for { color: var(--gold); font-weight: 700; font-size: 16px; margin-bottom: 14px; }
+  .bonus-sign { display: flex; gap: 10px; margin-bottom: 12px; }
+  .bonus-sign .sign-opt {
+    flex: 1; background: var(--surface2); border: 1px solid var(--line); color: var(--ink);
+    min-height: 44px; font-size: 20px; font-weight: 800;
+  }
+  .bonus-sign .sign-opt:hover { border-color: var(--gold); }
+  .bonus-sign .sign-opt.active { background: var(--gold); color: #1a1206; border-color: var(--gold); }
   .bonus-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .bonus-opt {
     background: var(--surface2); border: 1px solid var(--line); color: var(--ink);

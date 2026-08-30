@@ -93,6 +93,10 @@
         <button class="modal-close" id="closeBonus" title="Close">&times;</button>
       </div>
       <div class="bonus-for" id="bonusFor"></div>
+      <div class="bonus-sign">
+        <button type="button" class="sign-opt active" id="bonusPlus">+</button>
+        <button type="button" class="sign-opt" id="bonusMinus">−</button>
+      </div>
       <div class="bonus-grid" id="bonusGrid"></div>
       <div class="bonus-custom" id="bonusCustomRow">
         <input type="number" id="bonusCustom" step="10" inputmode="numeric" placeholder="Custom amount…">
@@ -184,7 +188,7 @@ import {
    "setup","game","scoreboardCard","roundNum","roundOf","cardsInfo","bidTally",
    "prevRound","nextRound","entryGrid","scoreTable","newGame","editSetup",
    "showGraph","graphModal","closeGraph","chartWrap","chartLegend",
-   "bonusModal","closeBonus","bonusFor","bonusGrid","bonusCustom","bonusCustomSave"]
+   "bonusModal","closeBonus","bonusFor","bonusGrid","bonusCustom","bonusCustomSave","bonusPlus","bonusMinus"]
    .forEach(function (id) { els[id] = document.getElementById(id); });
 
   function renderPlayers() {
@@ -467,40 +471,77 @@ import {
   });
 
   // ---------- bonus picker modal ----------
+  // Chips carry a magnitude; the +/- toggle carries the sign. A penalty is then
+  // two taps at worst, and one when a value is already on the sheet.
   var BONUS_PRESETS = [0, 10, 20, 30, 40, 50];
   var WAGERS = [-20, -10, 0, 10, 20];
-  var bonusApply = null; // callback(value) for the bonus being edited
+  var bonusApply = null;   // callback(value) for the bonus being edited
+  var bonusNeg = false;    // is the picker in minus mode?
+  var bonusCurrent = 0;    // the value shown, signed
 
-  function openBonusModal(playerName, current, apply) {
-    bonusApply = apply;
-    var cur = +current || 0;
-    els.bonusFor.textContent = playerName;
+  function signed(v) { return v > 0 ? "+" + v : "" + v; }
+
+  function renderBonusGrid() {
+    var mag = Math.abs(bonusCurrent);
     els.bonusGrid.innerHTML = "";
     BONUS_PRESETS.forEach(function (v) {
       var b = document.createElement("button");
       b.type = "button";
-      b.className = "bonus-opt" + (v === cur ? " active" : "");
-      b.textContent = v > 0 ? "+" + v : "" + v;
-      b.onclick = function () { applyBonus(v); };
+      b.className = "bonus-opt" + (v === mag ? " active" : "");
+      b.textContent = signed(bonusNeg ? -v : v);
+      b.onclick = function () { applyBonus(bonusNeg ? -v : v); };
       els.bonusGrid.appendChild(b);
     });
-    // "+" tile to type a custom amount
+    // "…" tile to type a custom amount. It used to be a "+", which now reads as
+    // the sign toggle.
     var more = document.createElement("button");
     more.type = "button";
-    more.className = "bonus-opt more" + (BONUS_PRESETS.indexOf(cur) === -1 ? " active" : "");
-    more.textContent = "+";
+    more.className = "bonus-opt more" + (BONUS_PRESETS.indexOf(mag) === -1 ? " active" : "");
+    more.textContent = "…";
     more.onclick = function () { els.bonusCustom.focus(); els.bonusCustom.select(); };
     els.bonusGrid.appendChild(more);
+  }
 
-    els.bonusCustom.value = (BONUS_PRESETS.indexOf(cur) === -1) ? cur : "";
+  function setBonusSign(neg) {
+    bonusNeg = !!neg;
+    els.bonusPlus.classList.toggle("active", !bonusNeg);
+    els.bonusMinus.classList.toggle("active", bonusNeg);
+  }
+
+  function flipBonusSign(neg) {
+    if (bonusNeg === !!neg) return;
+    setBonusSign(neg);
+    bonusCurrent = bonusNeg ? -Math.abs(bonusCurrent) : Math.abs(bonusCurrent);
+    if (els.bonusCustom.value !== "") {
+      var c = Math.abs(+els.bonusCustom.value || 0);
+      els.bonusCustom.value = bonusNeg ? -c : c;
+    }
+    renderBonusGrid();
+    // A value already on the sheet flips in this one tap; the modal stays open
+    // so the magnitude can still be changed.
+    if (bonusCurrent !== 0) applyBonus(bonusCurrent, true);
+  }
+
+  function openBonusModal(playerName, current, apply) {
+    bonusApply = apply;
+    bonusCurrent = +current || 0;
+    els.bonusFor.textContent = playerName;
+    setBonusSign(bonusCurrent < 0);
+    renderBonusGrid();
+    els.bonusCustom.value = (BONUS_PRESETS.indexOf(Math.abs(bonusCurrent)) === -1) ? bonusCurrent : "";
     els.bonusModal.classList.remove("hidden");
   }
-  function applyBonus(v) {
-    if (bonusApply) bonusApply(+v || 0);
-    closeBonus();
+
+  function applyBonus(v, keepOpen) {
+    bonusCurrent = +v || 0;
+    if (bonusApply) bonusApply(bonusCurrent);
+    if (!keepOpen) closeBonus();
   }
+
   function closeBonus() { els.bonusModal.classList.add("hidden"); bonusApply = null; }
   els.closeBonus.onclick = closeBonus;
+  els.bonusPlus.onclick = function () { flipBonusSign(false); };
+  els.bonusMinus.onclick = function () { flipBonusSign(true); };
   els.bonusCustomSave.onclick = function () { applyBonus(els.bonusCustom.value); };
   els.bonusCustom.addEventListener("keydown", function (e) {
     if (e.key === "Enter") applyBonus(els.bonusCustom.value);
