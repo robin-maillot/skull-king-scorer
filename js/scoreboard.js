@@ -68,12 +68,30 @@ export function cumulativeSeries({ seats, rounds, scoreAt }) {
 
 export function scoreTableHtml({ names, rounds, scoreAt, totals, highlightRound }) {
   const best = Math.max(...totals);
+  const played = (r) => names.some((_, seat) => {
+    const s = scoreAt(r, seat);
+    return s !== null && s !== undefined;
+  });
 
   let html = "<thead><tr><th class='player-col'>Round</th>";
   for (const name of names) html += `<th>${escapeHtml(name)}</th>`;
   html += '</tr></thead><tbody>';
 
-  for (let r = 0; r < rounds; r++) {
+  /* Totals first. It is the number everyone reaches for, and at the foot of a
+   * ten-round table on a phone it is the one thing off screen. */
+  html += "<tr class='totals-row'><td class='player-col lbl'>Total</td>";
+  for (let seat = 0; seat < names.length; seat++) {
+    const leader = totals[seat] === best && best !== 0;
+    html += `<td class='${leader ? 'pos-1' : ''}'>${totals[seat]}</td>`;
+  }
+  html += '</tr>';
+
+  /* Latest round first, and a round nobody has played gets no row at all -- the
+   * round just entered is then the first one you see. A round played by only
+   * some seats keeps its row, with a dot for the rest: "not scored yet" and
+   * "not played yet" are different facts. */
+  for (let r = rounds - 1; r >= 0; r--) {
+    if (!played(r)) continue;
     const highlight = r === highlightRound
       ? " style='background:rgba(245,197,66,.08)'" : '';
     html += `<tr${highlight}><td class='player-col'>R${r + 1}</td>`;
@@ -86,12 +104,7 @@ export function scoreTableHtml({ names, rounds, scoreAt, totals, highlightRound 
     html += '</tr>';
   }
 
-  html += "<tr class='totals-row'><td class='player-col lbl'>Total</td>";
-  for (let seat = 0; seat < names.length; seat++) {
-    const leader = totals[seat] === best && best !== 0;
-    html += `<td class='${leader ? 'pos-1' : ''}'>${totals[seat]}</td>`;
-  }
-  html += '</tr></tbody>';
+  html += '</tbody>';
   return html;
 }
 

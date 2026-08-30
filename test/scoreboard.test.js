@@ -41,7 +41,7 @@ test('a gap in the middle of a game carries the running total forward', () => {
   assert.deepEqual(series[0], [0, 10, 10, 20]);
 });
 
-test('the score table shows names, rounds, totals and a winner', () => {
+test('the score table shows names, played rounds, totals and a winner', () => {
   const html = scoreTableHtml({
     names: ['Anne', 'Mary'],
     rounds: 2,
@@ -53,12 +53,49 @@ test('the score table shows names, rounds, totals and a winner', () => {
   assert.match(html, /Anne/);
   assert.match(html, /Mary/);
   assert.match(html, /R1/);
-  assert.match(html, /R2/);
+  assert.ok(!html.includes('R2'), 'a round nobody has played is left out');
   assert.match(html, /\+20/, 'positive scores are signed');
   assert.match(html, /-10/);
-  assert.match(html, /·/, 'unplayed rounds show a dot');
   assert.match(html, /totals-row/);
   assert.match(html, /pos-1/, 'the leader is marked');
+});
+
+test('the totals row comes before the first round row', () => {
+  const html = scoreTableHtml({
+    names: ['Anne'], rounds: 1, scoreAt: () => 20, totals: [20], highlightRound: 0
+  });
+  assert.ok(html.indexOf('totals-row') < html.indexOf('R1'),
+    'totals sit under the names, not at the foot of the table');
+});
+
+test('rounds run from the latest played down to the first', () => {
+  const html = scoreTableHtml({
+    names: ['Anne'], rounds: 4,
+    scoreAt: (r) => (r < 3 ? 10 * (r + 1) : null),
+    totals: [60], highlightRound: 3
+  });
+  assert.ok(!html.includes('R4'), 'the unplayed round is left out');
+  assert.ok(html.indexOf('R3') < html.indexOf('R2'));
+  assert.ok(html.indexOf('R2') < html.indexOf('R1'));
+});
+
+test('a partly played round keeps its row and dots the empty seats', () => {
+  const html = scoreTableHtml({
+    names: ['Anne', 'Mary'], rounds: 2,
+    scoreAt: (r, seat) => (r === 0 && seat === 0 ? 20 : null),
+    totals: [20, 0], highlightRound: 0
+  });
+  assert.match(html, /R1/, 'a round one player has been scored in still shows');
+  assert.match(html, /·/, 'the seat with no score keeps its dot');
+});
+
+test('a game with nothing played shows names and totals but no round rows', () => {
+  const html = scoreTableHtml({
+    names: ['Anne', 'Mary'], rounds: 10, scoreAt: () => null,
+    totals: [0, 0], highlightRound: 0
+  });
+  assert.match(html, /totals-row/);
+  assert.ok(!/R\d/.test(html), 'no round rows at all');
 });
 
 test('the score table escapes player names', () => {

@@ -106,7 +106,7 @@
   }
   /* "Round" column shrinks to its content so player columns get the space */
   th.player-col, td.player-col { text-align: left; width: 1%; white-space: nowrap; padding-left: 4px; padding-right: 10px; }
-  .totals-row td { font-size: 20px; font-weight: 800; border-top: 2px solid var(--gold-dim); border-bottom: none; padding-top: 14px; }
+  .totals-row td { font-size: 20px; font-weight: 800; border-bottom: 2px solid var(--gold-dim); padding-bottom: 14px; }
   .totals-row .lbl { color: var(--gold); font-size: 14px; font-weight: 700; text-transform: uppercase; }
   .pos-1 { color: var(--gold); }
   .pos-1::before { content: "👑 "; }
@@ -292,7 +292,7 @@
     /* Scoreboard: tighter cells so more players fit before scrolling */
     th, td { padding: 8px 5px; font-size: 14px; }
     th.player-col, td.player-col { padding-left: 2px; padding-right: 8px; }
-    .totals-row td { padding-top: 12px; }
+    .totals-row td { padding-bottom: 12px; }
 
     /* Round entry: keep bid / won / bonus on a single row with compact steppers */
     .entry-player { padding: 12px; }
