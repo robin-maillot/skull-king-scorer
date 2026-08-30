@@ -319,7 +319,7 @@
     .bid-stepper .val { width: 26px; font-size: 18px; }
     .bonus-btn { min-width: 52px; padding: 0 8px; min-height: 40px; font-size: 15px; }
     .bonus-hint { display: none; }
-    .wager-fld { flex: 1 0 100%; }
+    .entry-fields .wager-fld { flex: 1 0 100%; }
     .wager-opt { min-height: 40px; min-width: 0; flex: 1; padding: 0 4px; font-size: 13px; }
     .preview-score { font-size: 18px; }
 
