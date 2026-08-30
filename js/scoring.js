@@ -9,11 +9,17 @@
  *
  * roundNumber     1-based; a zero bid is worth 10 per round number
  * bonusOnlyIfHit  when true, bonus points are forfeited on a missed bid
+ * wager           Rascal the Rogue's bet on a trick, under the 2021 pirate
+ *                 powers. It is a bet, not a capture reward, so it is applied
+ *                 whatever the bid did -- a lost wager is owed even by a player
+ *                 who hit. Defaults to 0, which is what every pre-existing
+ *                 five-argument caller passes implicitly.
  */
-export function roundScore(roundNumber, bid, won, bonus, bonusOnlyIfHit) {
+export function roundScore(roundNumber, bid, won, bonus, bonusOnlyIfHit, wager) {
   bid = +bid || 0;
   won = +won || 0;
   bonus = +bonus || 0;
+  wager = +wager || 0;
 
   const hit = bid === won;
   let base;
@@ -26,5 +32,5 @@ export function roundScore(roundNumber, bid, won, bonus, bonusOnlyIfHit) {
   }
 
   if (bonusOnlyIfHit && !hit) bonus = 0;
-  return base + bonus;
+  return base + bonus + wager;
 }
