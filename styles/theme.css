@@ -106,7 +106,7 @@
   }
   /* "Round" column shrinks to its content so player columns get the space */
   th.player-col, td.player-col { text-align: left; width: 1%; white-space: nowrap; padding-left: 4px; padding-right: 10px; }
-  .totals-row td { font-size: 20px; font-weight: 800; border-top: 2px solid var(--gold-dim); border-bottom: none; padding-top: 14px; }
+  .totals-row td { font-size: 20px; font-weight: 800; border-bottom: 2px solid var(--gold-dim); padding-bottom: 14px; }
   .totals-row .lbl { color: var(--gold); font-size: 14px; font-weight: 700; text-transform: uppercase; }
   .pos-1 { color: var(--gold); }
   .pos-1::before { content: "👑 "; }
@@ -150,6 +150,14 @@
   .preview-pos { color: var(--green); }
   .preview-neg { color: var(--red); }
   .bonus-hint { font-size: 11px; color: var(--muted); }
+  .wager-row { display: flex; gap: 6px; }
+  .wager-opt {
+    background: #0a1925; border: 1px solid var(--line); color: var(--ink);
+    border-radius: 9px; min-height: 46px; min-width: 54px; padding: 0 8px;
+    font-size: 15px; font-weight: 700;
+  }
+  .wager-opt:hover { border-color: var(--gold); }
+  .wager-opt.active { background: var(--gold); color: #1a1206; border-color: var(--gold); }
 
   .bid-stepper { display: flex; align-items: center; gap: 8px; }
   .bid-stepper button { background: var(--surface2); border: 1px solid var(--line); color: var(--ink); width: 46px; height: 46px; padding: 0; font-size: 22px; min-height: 46px; }
@@ -176,6 +184,13 @@
   /* Bonus picker modal */
   .bonus-modal { max-width: 380px; }
   .bonus-for { color: var(--gold); font-weight: 700; font-size: 16px; margin-bottom: 14px; }
+  .bonus-sign { display: flex; gap: 10px; margin-bottom: 12px; }
+  .bonus-sign .sign-opt {
+    flex: 1; background: var(--surface2); border: 1px solid var(--line); color: var(--ink);
+    min-height: 44px; font-size: 20px; font-weight: 800;
+  }
+  .bonus-sign .sign-opt:hover { border-color: var(--gold); }
+  .bonus-sign .sign-opt.active { background: var(--gold); color: #1a1206; border-color: var(--gold); }
   .bonus-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .bonus-opt {
     background: var(--surface2); border: 1px solid var(--line); color: var(--ink);
@@ -292,18 +307,20 @@
     /* Scoreboard: tighter cells so more players fit before scrolling */
     th, td { padding: 8px 5px; font-size: 14px; }
     th.player-col, td.player-col { padding-left: 2px; padding-right: 8px; }
-    .totals-row td { padding-top: 12px; }
+    .totals-row td { padding-bottom: 12px; }
 
-    /* Round entry: keep bid / won / bonus on a single row with compact steppers */
+    /* Round entry: bid / won / bonus share a row where they fit, but the wager row always gets its own line below -- it's too wide to squeeze in beside them */
     .entry-player { padding: 12px; }
     .entry-player .name { margin-bottom: 8px; }
-    .entry-fields { gap: 10px; flex-wrap: nowrap; align-items: flex-end; }
+    .entry-fields { gap: 10px; flex-wrap: wrap; align-items: flex-end; }
     .entry-fields .fld { flex: 0 1 auto; min-width: 0; }
     .bid-stepper { gap: 4px; }
     .bid-stepper button { width: 40px; height: 40px; min-height: 40px; font-size: 20px; }
     .bid-stepper .val { width: 26px; font-size: 18px; }
     .bonus-btn { min-width: 52px; padding: 0 8px; min-height: 40px; font-size: 15px; }
     .bonus-hint { display: none; }
+    .entry-fields .wager-fld { flex: 1 0 100%; }
+    .wager-opt { min-height: 40px; min-width: 0; flex: 1; padding: 0 4px; font-size: 13px; }
     .preview-score { font-size: 18px; }
 
     /* Round nav: full-width buttons, primary action prominent */

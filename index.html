@@ -37,6 +37,10 @@
         <input type="checkbox" id="bonusOnlyIfHit" style="width:auto;" checked>
         Bonus only if bid is hit
       </label>
+      <label class="fld" style="flex-direction:row;align-items:center;gap:8px;">
+        <input type="checkbox" id="piratePowers" style="width:auto;">
+        Pirate powers
+      </label>
       <button class="btn-primary" id="startGame" style="margin-left:auto;">Start Game →</button>
     </div>
   </section>
@@ -89,6 +93,10 @@
         <button class="modal-close" id="closeBonus" title="Close">&times;</button>
       </div>
       <div class="bonus-for" id="bonusFor"></div>
+      <div class="bonus-sign">
+        <button type="button" class="sign-opt active" id="bonusPlus">+</button>
+        <button type="button" class="sign-opt" id="bonusMinus">−</button>
+      </div>
       <div class="bonus-grid" id="bonusGrid"></div>
       <div class="bonus-custom" id="bonusCustomRow">
         <input type="number" id="bonusCustom" step="10" inputmode="numeric" placeholder="Custom amount…">
@@ -104,7 +112,18 @@
       <li><b>Bid &gt; 0, hit exactly:</b> +20 per trick won.</li>
       <li><b>Bid 0, hit exactly (won none):</b> +10 × round number.</li>
       <li><b>Missed (over or under):</b> −10 per trick off. A missed zero-bid loses 10 × round number.</li>
-      <li><b>Bonus</b> (14s captured, Skull King / Pirates / Mermaid captures) is added on top — tap a player's <b>Bonus</b> to pick a preset (0–50) or type a custom amount. With <b>Bonus only if bid is hit</b> enabled, bonus points count only when the player hits their bid exactly.</li>
+      <li><b>Bonus</b> (14s captured, Skull King / Pirates / Mermaid captures) is added on top — tap a player's <b>Bonus</b> to pick a preset, flip the <b>+ / −</b> toggle for a penalty, or type a custom amount. With <b>Bonus only if bid is hit</b> enabled, earned bonus points count only when the player hits their bid exactly — but a <b>penalty</b> (a negative bonus) always stands, because missing your bid should not pay off a debt.</li>
+    </ul>
+  </details>
+
+  <details class="rules card hidden" id="pirateRules">
+    <summary>Pirate powers (2021 edition)</summary>
+    <ul>
+      <li><b>Rascal the Rogue</b> — wager 0, 10 or 20 points on winning the trick he is played into. Won: add it. Lost: subtract it. Record it in the <b>Wager</b> field, which counts <b>whether or not the bid was hit</b> — it is a bet, not a capture bonus.</li>
+      <li><b>Harry the Giant</b> — once every bid is in, change your own bid by 1 either way. Nothing extra to record: just edit the <b>Bid</b> stepper.</li>
+      <li><b>Juanita Jade</b> — look through the cards nobody was dealt and take one. No scoring effect.</li>
+      <li><b>Rosie D. Laney</b> — choose which player leads the next trick. No scoring effect.</li>
+      <li><b>Bendt the Bandit</b> — plays as a number card of a suit you choose. No scoring effect.</li>
     </ul>
   </details>
 
@@ -125,9 +144,10 @@ import {
     players: [],        // [{name}]
     numRounds: 10,
     bonusOnlyIfHit: true, // only count bonus points when the bid is hit exactly
+    piratePowers: false,  // 2021 pirate abilities: adds Rascal's wager field
     started: false,
     current: 0,         // current round index (0-based)
-    // rounds[r][p] = {bid, won, bonus}
+    // rounds[r][p] = {bid, won, bonus, wager}
     rounds: []
   };
 
@@ -144,10 +164,13 @@ import {
   }
 
   // ---------- scoring ----------
-  // roundScore lives in js/scoring.js, shared with the simulator. The wrapper
-  // just supplies the bonus rule from state.
-  function roundScore(roundNumber, bid, won, bonus) {
-    return score(roundNumber, bid, won, bonus, state.bonusOnlyIfHit);
+  // roundScore lives in js/scoring.js, shared with the simulator. This wrapper
+  // supplies the bonus rule from state and, when pirate powers is on, Rascal's
+  // wager from the cell -- so every caller in this page scores a cell the same
+  // way, and toggling pirate powers off always matches the (now hidden) wager
+  // field back to a no-op instead of scoring a value nothing on screen shows.
+  function cellScore(roundNumber, cell) {
+    return score(roundNumber, cell.bid, cell.won, cell.bonus, state.bonusOnlyIfHit, state.piratePowers ? cell.wager : 0);
   }
 
   function totals() {
@@ -155,7 +178,7 @@ import {
       var t = 0;
       for (var r = 0; r < state.rounds.length; r++) {
         var cell = state.rounds[r] && state.rounds[r][p];
-        if (cell && cell.entered) t += roundScore(r + 1, cell.bid, cell.won, cell.bonus);
+        if (cell && cell.entered) t += cellScore(r + 1, cell);
       }
       return t;
     });
@@ -163,12 +186,19 @@ import {
 
   // ---------- setup UI ----------
   var els = {};
-  ["playerName","addPlayer","playersList","clearPlayers","numRounds","bonusOnlyIfHit","startGame",
+  ["playerName","addPlayer","playersList","clearPlayers","numRounds","bonusOnlyIfHit","piratePowers","pirateRules","startGame",
    "setup","game","scoreboardCard","roundNum","roundOf","cardsInfo","bidTally",
    "prevRound","nextRound","entryGrid","scoreTable","newGame","editSetup",
    "showGraph","graphModal","closeGraph","chartWrap","chartLegend",
-   "bonusModal","closeBonus","bonusFor","bonusGrid","bonusCustom","bonusCustomSave"]
+   "bonusModal","closeBonus","bonusFor","bonusGrid","bonusCustom","bonusCustomSave","bonusPlus","bonusMinus"]
    .forEach(function (id) { els[id] = document.getElementById(id); });
+
+  // Shows/hides the pirate rules blurb wherever the tick can be seen -- the
+  // setup screen's checkbox, and every path that restores its checked state.
+  function syncPirateRules() {
+    els.pirateRules.classList.toggle("hidden", !els.piratePowers.checked);
+  }
+  els.piratePowers.addEventListener("change", syncPirateRules);
 
   function renderPlayers() {
     els.playersList.innerHTML = "";
@@ -209,11 +239,12 @@ import {
     if (state.players.length < 2) { alert("Add at least 2 pirates."); return; }
     state.numRounds = Math.max(1, Math.min(20, +els.numRounds.value || 10));
     state.bonusOnlyIfHit = els.bonusOnlyIfHit.checked;
+    state.piratePowers = els.piratePowers.checked;
     if (!state.started) {
       state.rounds = [];
       for (var r = 0; r < state.numRounds; r++) {
         state.rounds.push(state.players.map(function () {
-          return { bid: 0, won: 0, bonus: 0, entered: false };
+          return { bid: 0, won: 0, bonus: 0, wager: 0, entered: false };
         }));
       }
       state.current = 0;
@@ -228,6 +259,7 @@ import {
     els.setup.classList.add("hidden");
     els.game.classList.remove("hidden");
     els.scoreboardCard.classList.remove("hidden");
+    syncPirateRules();
     renderRound();
     renderScoreboard();
   }
@@ -301,6 +333,33 @@ import {
       bonusFld.appendChild(bonusBtn);
       fields.appendChild(bonusFld);
 
+      // Wager (Rascal the Rogue) -- only under pirate powers, and applied
+      // whatever the bid did, so it is deliberately not part of the bonus.
+      if (state.piratePowers) {
+        var wagerFld = document.createElement("div");
+        wagerFld.className = "fld wager-fld";
+        wagerFld.innerHTML = "Wager<span class='bonus-hint'> (Rascal)</span>";
+        var wagerRow = document.createElement("div");
+        wagerRow.className = "wager-row";
+        WAGERS.forEach(function (v) {
+          var wb = document.createElement("button");
+          wb.type = "button";
+          wb.className = "wager-opt" + ((+cell.wager || 0) === v ? " active" : "");
+          wb.textContent = v > 0 ? "+" + v : "" + v;
+          wb.onclick = function () {
+            cell.wager = v;
+            cell.entered = true;
+            var opts = wagerRow.querySelectorAll(".wager-opt");
+            for (var i = 0; i < opts.length; i++) opts[i].classList.remove("active");
+            wb.classList.add("active");
+            commit();
+          };
+          wagerRow.appendChild(wb);
+        });
+        wagerFld.appendChild(wagerRow);
+        fields.appendChild(wagerFld);
+      }
+
       div.appendChild(fields);
 
       function commit() {
@@ -325,7 +384,7 @@ import {
   }
 
   function updatePreview(el, roundNumber, cell) {
-    var s = roundScore(roundNumber, cell.bid, cell.won, cell.bonus);
+    var s = cellScore(roundNumber, cell);
     el.textContent = (s > 0 ? "+" : "") + s;
     el.className = "preview-score " + (s >= 0 ? "preview-pos" : "preview-neg");
   }
@@ -380,7 +439,7 @@ import {
       rounds: state.numRounds,
       scoreAt: function (r, p) {
         var cell = state.rounds[r] && state.rounds[r][p];
-        return (cell && cell.entered) ? roundScore(r + 1, cell.bid, cell.won, cell.bonus) : null;
+        return (cell && cell.entered) ? cellScore(r + 1, cell) : null;
       },
       totals: totals(),
       highlightRound: state.current
@@ -395,7 +454,7 @@ import {
       rounds: state.numRounds,
       scoreAt: function (r, p) {
         var cell = state.rounds[r] && state.rounds[r][p];
-        return (cell && cell.entered) ? roundScore(r + 1, cell.bid, cell.won, cell.bonus) : null;
+        return (cell && cell.entered) ? cellScore(r + 1, cell) : null;
       }
     });
     drawGraph({
@@ -421,39 +480,77 @@ import {
   });
 
   // ---------- bonus picker modal ----------
+  // Chips carry a magnitude; the +/- toggle carries the sign. A penalty is then
+  // two taps at worst, and one when a value is already on the sheet.
   var BONUS_PRESETS = [0, 10, 20, 30, 40, 50];
-  var bonusApply = null; // callback(value) for the bonus being edited
+  var WAGERS = [-20, -10, 0, 10, 20];
+  var bonusApply = null;   // callback(value) for the bonus being edited
+  var bonusNeg = false;    // is the picker in minus mode?
+  var bonusCurrent = 0;    // the value shown, signed
 
-  function openBonusModal(playerName, current, apply) {
-    bonusApply = apply;
-    var cur = +current || 0;
-    els.bonusFor.textContent = playerName;
+  function signed(v) { return v > 0 ? "+" + v : "" + v; }
+
+  function renderBonusGrid() {
+    var mag = Math.abs(bonusCurrent);
     els.bonusGrid.innerHTML = "";
     BONUS_PRESETS.forEach(function (v) {
       var b = document.createElement("button");
       b.type = "button";
-      b.className = "bonus-opt" + (v === cur ? " active" : "");
-      b.textContent = v > 0 ? "+" + v : "" + v;
-      b.onclick = function () { applyBonus(v); };
+      b.className = "bonus-opt" + (v === mag ? " active" : "");
+      b.textContent = signed(bonusNeg ? -v : v);
+      b.onclick = function () { applyBonus(bonusNeg ? -v : v); };
       els.bonusGrid.appendChild(b);
     });
-    // "+" tile to type a custom amount
+    // "…" tile to type a custom amount. It used to be a "+", which now reads as
+    // the sign toggle.
     var more = document.createElement("button");
     more.type = "button";
-    more.className = "bonus-opt more" + (BONUS_PRESETS.indexOf(cur) === -1 ? " active" : "");
-    more.textContent = "+";
+    more.className = "bonus-opt more" + (BONUS_PRESETS.indexOf(mag) === -1 ? " active" : "");
+    more.textContent = "…";
     more.onclick = function () { els.bonusCustom.focus(); els.bonusCustom.select(); };
     els.bonusGrid.appendChild(more);
+  }
 
-    els.bonusCustom.value = (BONUS_PRESETS.indexOf(cur) === -1) ? cur : "";
+  function setBonusSign(neg) {
+    bonusNeg = !!neg;
+    els.bonusPlus.classList.toggle("active", !bonusNeg);
+    els.bonusMinus.classList.toggle("active", bonusNeg);
+  }
+
+  function flipBonusSign(neg) {
+    if (bonusNeg === !!neg) return;
+    setBonusSign(neg);
+    bonusCurrent = bonusNeg ? -Math.abs(bonusCurrent) : Math.abs(bonusCurrent);
+    if (els.bonusCustom.value !== "") {
+      var c = Math.abs(+els.bonusCustom.value || 0);
+      els.bonusCustom.value = bonusNeg ? -c : c;
+    }
+    renderBonusGrid();
+    // A value already on the sheet flips in this one tap; the modal stays open
+    // so the magnitude can still be changed.
+    if (bonusCurrent !== 0) applyBonus(bonusCurrent, true);
+  }
+
+  function openBonusModal(playerName, current, apply) {
+    bonusApply = apply;
+    bonusCurrent = +current || 0;
+    els.bonusFor.textContent = playerName;
+    setBonusSign(bonusCurrent < 0);
+    renderBonusGrid();
+    els.bonusCustom.value = (BONUS_PRESETS.indexOf(Math.abs(bonusCurrent)) === -1) ? bonusCurrent : "";
     els.bonusModal.classList.remove("hidden");
   }
-  function applyBonus(v) {
-    if (bonusApply) bonusApply(+v || 0);
-    closeBonus();
+
+  function applyBonus(v, keepOpen) {
+    bonusCurrent = +v || 0;
+    if (bonusApply) bonusApply(bonusCurrent);
+    if (!keepOpen) closeBonus();
   }
+
   function closeBonus() { els.bonusModal.classList.add("hidden"); bonusApply = null; }
   els.closeBonus.onclick = closeBonus;
+  els.bonusPlus.onclick = function () { flipBonusSign(false); };
+  els.bonusMinus.onclick = function () { flipBonusSign(true); };
   els.bonusCustomSave.onclick = function () { applyBonus(els.bonusCustom.value); };
   els.bonusCustom.addEventListener("keydown", function (e) {
     if (e.key === "Enter") applyBonus(els.bonusCustom.value);
@@ -469,13 +566,15 @@ import {
   els.newGame.onclick = function () {
     if (!confirm("Start a fresh game? Current scores will be cleared.")) return;
     var keepPlayers = state.players.slice();
-    state = { players: keepPlayers, numRounds: state.numRounds, bonusOnlyIfHit: state.bonusOnlyIfHit, started: false, current: 0, rounds: [] };
+    state = { players: keepPlayers, numRounds: state.numRounds, bonusOnlyIfHit: state.bonusOnlyIfHit, piratePowers: state.piratePowers, started: false, current: 0, rounds: [] };
     save();
     els.game.classList.add("hidden");
     els.scoreboardCard.classList.add("hidden");
     els.setup.classList.remove("hidden");
     els.numRounds.value = state.numRounds;
     els.bonusOnlyIfHit.checked = !!state.bonusOnlyIfHit;
+    els.piratePowers.checked = !!state.piratePowers;
+    syncPirateRules();
     renderPlayers();
   };
   els.editSetup.onclick = function () {
@@ -488,6 +587,8 @@ import {
   load();
   els.numRounds.value = state.numRounds;
   els.bonusOnlyIfHit.checked = !!state.bonusOnlyIfHit;
+  els.piratePowers.checked = !!state.piratePowers;
+  syncPirateRules();
   renderPlayers();
   if (state.started && state.rounds.length) {
     showGame();
