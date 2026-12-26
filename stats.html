@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Skull King — Hall of Fame</title>
+<meta name="theme-color" content="#0b1d2a">
+<link rel="manifest" href="skull_king.webmanifest">
+<link rel="icon" href="skull_king-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles/theme.css">
+<style>
+  .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 14px; }
+  .filters select { width: auto; }
+  .board { overflow-x: auto; }
+  .board tbody tr { cursor: pointer; }
+  .board tbody tr[aria-selected="true"] { background: rgba(245,197,66,.12); }
+  .board button { background: none; color: inherit; padding: 0; font-weight: 700; text-align: left; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .tile { border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .tile b { display: block; font-size: 20px; color: var(--gold); }
+  .tile span { color: var(--muted); font-size: 13px; }
+  h2 { font-size: 18px; margin-bottom: 14px; }
+  @media (max-width: 520px) {
+    .board th, .board td { padding: 8px 2px; font-size: 13px; letter-spacing: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="skull">☠️</span> Hall of Fame <span class="skull">☠️</span></h1>
+    <p><a href="./" style="color:var(--muted)">back to the scorer</a> · <a href="play.html" style="color:var(--muted)">play against bots</a></p>
+  </header>
+
+  <section class="card">
+    <h2>🏴‍☠️ Leaderboard</h2>
+    <div class="filters">
+      <label class="fld">Games
+        <select id="mode">
+          <option value="all">All games</option>
+          <option value="scorer">At the table</option>
+          <option value="bots">Against bots</option>
+        </select>
+      </label>
+      <label class="fld" style="flex-direction:row;align-items:center;gap:8px;">
+        <input type="checkbox" id="includeBots" style="width:auto;" checked> Show bots
+      </label>
+    </div>
+    <p id="empty" class="hidden">No finished games yet. Play one and come back. ⚓</p>
+    <div class="board" id="board"></div>
+  </section>
+
+  <section class="card hidden" id="titlesCard">
+    <h2>🏅 Titles</h2>
+    <div class="tiles" id="titles"></div>
+  </section>
+
+  <section class="card hidden" id="personCard">
+    <h2 id="personName"></h2>
+    <div class="tiles" id="person"></div>
+  </section>
+
+  <footer>Worked out from the games saved on this device · tap a pirate for their numbers</footer>
+</div>
+<script type="module" src="js/view/stats-view.js"></script>
+</body>
+</html>

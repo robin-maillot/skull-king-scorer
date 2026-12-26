@@ -22,7 +22,7 @@
  * and same-origin, and the offline story is unchanged: a failed fetch falls
  * straight back to the cache.
  */
-const CACHE = 'skull-king-v12';
+const CACHE = 'skull-king-v13';
 const ASSETS = [
   './',
   './index.html',
@@ -50,7 +50,10 @@ const ASSETS = [
   './js/history.js',
   './js/view/history-bar.js',
   './js/sync.js',
-  './js/config.js'
+  './js/config.js',
+  './stats.html',
+  './js/stats.js',
+  './js/view/stats-view.js'
 ];
 
 self.addEventListener('install', (event) => {

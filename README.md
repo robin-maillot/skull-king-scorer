@@ -14,6 +14,7 @@ Two pages:
 |------|------------|
 | `index.html` | The scorer — keep score for a real game at a real table |
 | `play.html` | The simulator — actually play a hand against AI opponents |
+| `stats.html` | The Hall of Fame — leaderboard, titles and per-player numbers |
 
 ## Scorer features
 
@@ -44,6 +45,10 @@ Every game from both pages is kept in this browser's `localStorage`, and
 - **Rematch** deals the same cards, so those matches share a `seed`.
 - Clearing browser data removes games that have not been pushed. An export cannot
   be imported back.
+
+The **Hall of Fame** works from this device's history, not the sheet. It counts
+finished games, treats a name as one person whatever its case, and ranks by wins,
+then win rate, then points per round.
 
 ### Syncing to a Google Sheet
 
@@ -202,6 +207,8 @@ builders are all covered. UI wiring is not — it is verified in a browser.
 | `styles/theme.css` | Shared look and feel |
 | `styles/play.css` | Simulator-only styles (cards, table, seats) |
 | `js/history.js` | Game history records, replay and export |
+| `js/stats.js` | Leaderboard, titles and per-player numbers |
+| `js/view/stats-view.js` | Renders the Hall of Fame |
 | `js/sync.js` | Pushes history to the sheet and tracks what is pending |
 | `js/view/history-bar.js` | Push and export buttons |
 | `js/config.js` | The sheet every device sends to |
