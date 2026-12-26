@@ -51,6 +51,7 @@ export function createRunner({
   onUpdate = () => {},
   onRoundEnd = () => {},
   onError = () => {},
+  onAction = () => {},
   save = () => {},
   sleep = () => Promise.resolve(),
   paceMs = 0
@@ -62,6 +63,14 @@ export function createRunner({
     state = next;
     save(state);
     onUpdate(state);
+  };
+
+  /* Reported before the commit, so a save made by it already includes the
+   * action. */
+  const apply = (action) => {
+    const next = applyAction(state, action);
+    onAction(action);
+    commit(next);
   };
 
   async function run(initial) {
@@ -91,10 +100,10 @@ export function createRunner({
       if (stopped) break;
 
       try {
-        commit(applyAction(state, action));
+        apply(action);
       } catch (e) {
         onError(e);
-        commit(applyAction(state, fallbackAction(state, seat)));
+        apply(fallbackAction(state, seat));
       }
 
       if (!agent.isHuman && paceMs > 0) await sleep(paceMs);

@@ -135,6 +135,8 @@
     </div>
   </section>
 
+  <div class="toolbar" id="historyBar"></div>
+
   <!-- GRAPH MODAL -->
   <div class="modal-backdrop hidden" id="graphModal">
     <div class="modal">
@@ -167,6 +169,8 @@ import {
 } from './js/view/table-view.js';
 import { createMotion, durationFor } from './js/view/motion.js';
 import { handRevealKey } from './js/cues.js';
+import { newLog, logDeal, logAction, newGameId, archiveBotMatch, archiveScorerGame } from './js/history.js';
+import { setupHistoryBar } from './js/view/history-bar.js';
 
 const STORE_KEY = 'skullKingSim';
 const SCORER_KEY = 'skullKingGame';
@@ -265,6 +269,8 @@ let runner = null;
 let human = null;
 let searchClient = null;
 let lastState = null;
+let gameLog = null;          /* deals and actions, for the replay */
+let gameId = null;
 let pendingBid = 0;
 let tigressPending = null;   /* the Tigress card awaiting a declaration */
 let seatNodes = null;        /* seat index -> element, for measuring flights */
@@ -296,8 +302,9 @@ function buildAgents() {
 }
 
 function persist(state) {
+  if (gameLog) logDeal(gameLog, state);
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify({ config, state }));
+    localStorage.setItem(STORE_KEY, JSON.stringify({ config, state, log: gameLog, id: gameId }));
   } catch (e) { /* storage full or blocked: the match still plays */ }
 }
 
@@ -305,7 +312,19 @@ function clearSaved() {
   try { localStorage.removeItem(STORE_KEY); } catch (e) {}
 }
 
-function beginMatch(state) {
+/* Put a match in the history. False if it should have been and could not. */
+function archive(match) {
+  let ok = false;
+  try { ok = archiveBotMatch(localStorage, match); } catch (e) {}
+  historyBar.changed();
+  return ok;
+}
+const currentMatch = () => ({ id: gameId, config, state: lastState, log: gameLog });
+
+/* `saved` is the stored match being resumed; without it this is a new one. */
+function beginMatch(state, saved) {
+  gameId = (saved && saved.id) || newGameId();
+  gameLog = saved ? saved.log || null : newLog();
   /* The loop renders after actions, so the human agent has to announce its
    * own turn or the bid stepper and hand would never light up. */
   human = makeHumanAgent({ onWait: () => { if (lastState) render(lastState); } });
@@ -319,6 +338,7 @@ function beginMatch(state) {
     paceMs: config.paceMs,
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     save: persist,
+    onAction: (action) => { if (gameLog) logAction(gameLog, action); },
     onUpdate: render,
     onRoundEnd: showRoundSummary,
     onError: (e) => console.warn('[skull king]', e.message)
@@ -341,6 +361,9 @@ function beginMatch(state) {
 
 el('startMatch').onclick = () => {
   if (!validateSetup()) return;
+  /* Starting afresh overwrites a match left unfinished, so keep it first. */
+  const left = loadSaved();
+  if (left) archive(left);
   const rounds = Math.max(1, Math.min(20, +el('numRounds').value || 10));
   config = {
     seats: [
@@ -711,12 +734,14 @@ function finishMatch(state) {
   show(el('scoreboardCard'), true);
   el('toast').textContent = '';
   for (const id of ['rematch', 'newMatch', 'sendToScorer']) show(el(id), true);
+  const archived = archive(currentMatch());
   clearSaved();
 
   const totals = totalsOf(state);
   const best = Math.max(...totals);
   const winners = config.seats.filter((_, i) => totals[i] === best).map((s) => s.name);
   el('statusLine').innerHTML = `☠️ ${escapeHtml(winners.join(' & '))} take${winners.length > 1 ? '' : 's'} the booty!`;
+  if (!archived) el('toast').textContent = 'This match could not be saved to your history.';
   show(el('table'), true);
   show(el('hand'), false);
   show(el('felt'), false);
@@ -747,6 +772,7 @@ el('newMatch').onclick = () => {
 el('quitMatch').onclick = () => {
   if (!confirm('Abandon this match?')) return;
   if (runner) runner.stop();
+  if (lastState) archive(currentMatch());
   clearSaved();
   location.reload();
 };
@@ -757,7 +783,13 @@ el('sendToScorer').onclick = () => {
   try { existing = localStorage.getItem(SCORER_KEY); } catch (e) {}
   if (existing && !confirm('This replaces the game currently in the scorer. Continue?')) return;
 
+  /* The game being replaced may not have reached the history yet. */
+  try {
+    if (existing) archiveScorerGame(localStorage, JSON.parse(existing));
+  } catch (e) { /* unreadable: nothing to keep */ }
+
   const scorerGame = {
+    fromBots: true,
     players: config.seats.map((s) => ({ name: s.name })),
     numRounds: config.rounds,
     bonusOnlyIfHit: config.bonusOnlyIfHit,
@@ -833,11 +865,12 @@ if (saved) {
   btn.textContent = `Resume round ${saved.state.round} of ${saved.state.rounds}`;
   btn.onclick = () => {
     config = saved.config;
-    beginMatch(saved.state);
+    beginMatch(saved.state, saved);
   };
 }
 
 renderBotList();
+const historyBar = setupHistoryBar(el('historyBar'));
 
 /* ---------- service worker ---------- */
 

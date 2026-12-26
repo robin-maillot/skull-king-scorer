@@ -5,7 +5,8 @@ A standalone, offline-capable score keeper **and playable simulator** for the
 
 - **Pure static site** — no build step, no bundler, no runtime dependencies. Plain ES modules.
 - **Installable PWA** — add it to your phone's home screen and it runs without a connection.
-- **Local only** — everything is saved in `localStorage`; nothing is sent to any server.
+- **Local first** — everything is saved in `localStorage`. The only thing sent anywhere is
+  the game history, to the site owner's [Google Sheet](#syncing-to-a-google-sheet).
 
 Two pages:
 
@@ -29,6 +30,47 @@ Two pages:
 - Scoreboard with totals under the player names and the latest round first;
   rounds nobody has played yet are not shown
 - Mobile-first, touch-friendly layout
+
+## Game history
+
+Every game from both pages is kept in this browser's `localStorage`, and
+**Export history** (on either setup screen) downloads it all as JSON.
+
+- A scorer game is recorded on **Finish**, and again when you start a new game.
+- A bot match is recorded when it ends. One that is quit or overwritten after at
+  least one round is kept too, marked `completed: false`.
+- Bot matches carry a `replay` (the deals plus every bid and card play);
+  `replayGame` in `js/history.js` rebuilds every state from it.
+- **Rematch** deals the same cards, so those matches share a `seed`.
+- Clearing browser data removes games that have not been pushed. An export cannot
+  be imported back.
+
+### Syncing to a Google Sheet
+
+One-time setup:
+
+1. Create a Google Sheet, then open **Extensions → Apps Script**.
+2. Replace the editor's contents with [`apps-script/Code.gs`](apps-script/Code.gs),
+   set `SHEET_ID` to your sheet's, and save.
+3. **Deploy → New deployment → Web app**, with *Execute as: Me* and
+   *Who has access: Anyone*. Approve the permissions and copy the `/exec` URL.
+
+4. Put the URL in [`js/config.js`](js/config.js), bump `CACHE` in the service
+   worker, and publish. Every device then sends its games to that sheet, including
+   ones it recorded before. An empty URL turns syncing off.
+
+Games are saved on the device first and pushed when they are recorded, when a
+page loads and when the connection returns. Anything the sheet has not confirmed
+shows as **Push N games**. A game pushed again replaces its rows. The sheet gets
+a `Games` tab (one row per game, full record as JSON at the end) and a `Rounds`
+tab (one row per player per round). Sync is one way: nothing is read back.
+
+**The URL is public.** It ships with the site, so anyone can write to the sheet.
+Keep the sheet for this only, and expect that rows could be junk. Players are
+told under the history buttons that their games and names are sent.
+
+After changing `Code.gs`, use **Deploy → Manage deployments → edit → New
+version**, which keeps the same URL.
 
 ## Simulator features
 
@@ -159,6 +201,11 @@ builders are all covered. UI wiring is not — it is verified in a browser.
 | `play.html` | The simulator page |
 | `styles/theme.css` | Shared look and feel |
 | `styles/play.css` | Simulator-only styles (cards, table, seats) |
+| `js/history.js` | Game history records, replay and export |
+| `js/sync.js` | Pushes history to the sheet and tracks what is pending |
+| `js/view/history-bar.js` | Push and export buttons |
+| `js/config.js` | The sheet every device sends to |
+| `apps-script/Code.gs` | The Google Sheet side of the sync |
 | `js/scoring.js` | Round scoring — the single source of truth for both pages |
 | `js/scoreboard.js` | Shared scoreboard table, score graph, and series palette |
 | `js/deck.js` | Card model, deck, lead-suit and legal-move rules, hand sorting |

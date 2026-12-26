@@ -127,7 +127,9 @@
     </ul>
   </details>
 
-  <footer>Standalone scorer · nothing is saved to any server · refresh keeps your game (localStorage)</footer>
+  <div class="toolbar" id="historyBar"></div>
+
+  <footer>Standalone scorer · refresh keeps your game (localStorage)</footer>
 </div>
 
 <script type="module">
@@ -135,6 +137,8 @@ import { roundScore as score } from './js/scoring.js';
 import {
   cumulativeSeries, renderScoreTable, renderGraph as drawGraph
 } from './js/scoreboard.js';
+import { newGameId, archiveScorerGame } from './js/history.js';
+import { setupHistoryBar } from './js/view/history-bar.js';
 
 (function () {
   "use strict";
@@ -162,6 +166,16 @@ import {
     } catch (e) {}
     return false;
   }
+
+  // Keeps the current game in the history, replacing its earlier record.
+  function archive() {
+    var ok = false;
+    try { ok = archiveScorerGame(localStorage, state); } catch (e) {}
+    if (!ok) alert("This game could not be saved to your history.");
+    historyBar.changed();
+    return ok;
+  }
+  var historyBar = setupHistoryBar(document.getElementById("historyBar"));
 
   // ---------- scoring ----------
   // roundScore lives in js/scoring.js, shared with the simulator. This wrapper
@@ -249,6 +263,7 @@ import {
       }
       state.current = 0;
       state.started = true;
+      state.id = newGameId();
     }
     save();
     showGame();
@@ -422,6 +437,8 @@ import {
       window.scrollTo({ top: 0, behavior: "smooth" });
     } else {
       // finish — just keep scoreboard visible
+      state.finished = true;
+      archive();
       save();
       renderScoreboard();
       els.nextRound.textContent = "Game Over ☠️";
@@ -564,7 +581,8 @@ import {
 
   // ---------- toolbar ----------
   els.newGame.onclick = function () {
-    if (!confirm("Start a fresh game? Current scores will be cleared.")) return;
+    if (!confirm("Start a fresh game? Current scores will be cleared from the board.")) return;
+    if (!archive() && !confirm("It is not in your history. Clear it anyway?")) return;
     var keepPlayers = state.players.slice();
     state = { players: keepPlayers, numRounds: state.numRounds, bonusOnlyIfHit: state.bonusOnlyIfHit, piratePowers: state.piratePowers, started: false, current: 0, rounds: [] };
     save();

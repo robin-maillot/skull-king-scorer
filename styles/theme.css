@@ -339,3 +339,6 @@
 
   /* Emphasised zero line on the score graph. */
   .zero-line { stroke: var(--muted); stroke-width: 1; opacity: .6; }
+
+  .sync-status { flex-basis: 100%; text-align: center; color: var(--muted); font-size: 13px; }
+  .sync-status:empty { display: none; }
